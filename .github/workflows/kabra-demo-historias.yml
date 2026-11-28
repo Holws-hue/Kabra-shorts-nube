@@ -19,8 +19,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p 01_VIDEOS_DEL_JUEGO 03_PUBLICIDAD_MENSUAL/202611
-          gh release download Videos-kabra --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
-          gh release download kabra-publicidad-202611 --repo "$GITHUB_REPOSITORY" --pattern 'KABRA_202611_01_STORY.jpg' --dir 03_PUBLICIDAD_MENSUAL/202611 --clobber
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n1)
+          echo "Tag de videos: $TAG"
+          test -n "$TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          echo "VIDEO DESCARGADO: $(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -name '*.mp4' | wc -l) fuentes"
+          TAG_FOTOS=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName == "kabra-publicidad-202611") | .tagName' | head -n1)
+          echo "Tag de imagenes: $TAG_FOTOS"
+          test -n "$TAG_FOTOS"
+          gh release download "$TAG_FOTOS" --repo "$GITHUB_REPOSITORY" --pattern 'KABRA_202611_01_STORY.jpg' --dir 03_PUBLICIDAD_MENSUAL/202611 --clobber
+          test -s 03_PUBLICIDAD_MENSUAL/202611/KABRA_202611_01_STORY.jpg
       - name: Instalar editor, animaciones y voces
         shell: bash
         run: |
