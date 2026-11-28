@@ -1,0 +1,1 @@
+Comprobar si estan cargadas las tres credenciales de YouTube y activada autopublicacion de KABRA, sin revelar valores.
