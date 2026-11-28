@@ -1,1 +1,1 @@
-Contar assets MP4 cargados en la Release Videos-kabra, sin descargar archivos.
+Actualizar inventario de Release Videos-kabra con las nuevas grabaciones del 2026-11-28; mostrar nombres y pesos.
