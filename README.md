@@ -14,7 +14,7 @@
 
 - Facebook Mu Kabra Online: **13 publicaciones anteriores programadas** mediante vidIQ. Los 21 nuevos videos no están programados allí todavía.
 - YouTube @mukabra: **falta autorizar OAuth de Google en GitHub** y habilitar la variable KABRA_AUTO_PUBLICAR=SI para programar los tres diarios. [Workflow separado de publicación](.github/workflows/kabra-publicar-21-oauth.yml).
-- [Guía OAuth YouTube](ACTIVAR_YOUTUBE_5_DIARIOS.md); la cadencia antigua de cinco diarios fue archivada y reemplazada por la de tres.
+- [Guía OAuth YouTube para 21 Shorts](ACTIVAR_YOUTUBE_21_SHORTS.md); la cadencia antigua de cinco diarios fue archivada y reemplazada por la de tres.
 
 ## Control de calidad
 
