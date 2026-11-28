@@ -1,0 +1,71 @@
+name: KABRA - publicar 3 Shorts diarios con OAuth oficial
+on:
+  schedule:
+    - cron: '0 14 * * *' # 11:00 Argentina
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kabra-publicar-21-youtube
+  cancel-in-progress: false
+jobs:
+  youtube:
+    if: vars.KABRA_AUTO_PUBLICAR == 'SI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar periodo y credenciales
+        id: check
+        shell: bash
+        env:
+          CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          REFRESH: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          set -euo pipefail
+          DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
+          echo "dia=$DIA" >> "$GITHUB_OUTPUT"
+          if [ "$DIA" -lt 20261129 ] || [ "$DIA" -gt 20261205 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Fuera de la semana autorizada, no se publicara nada."
+          elif [ -z "$CLIENT_ID" ] || [ -z "$SECRET" ] || [ -z "$REFRESH" ]; then
+            echo "Falta OAuth oficial de YouTube; no se programo nada." >&2
+            exit 1
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Descargar tres MP4 y metadatos del dia
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIA: ${{ steps.check.outputs.dia }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="kabra-21-$DIA"
+          mkdir -p 02_SHORTS_LISTOS/diarios
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir 02_SHORTS_LISTOS/diarios --pattern "KABRA_AUTO_"$DIA"_*.mp4" --pattern "METADATOS_"$DIA"_*.json" --clobber
+          test "$(find 02_SHORTS_LISTOS/diarios -maxdepth 1 -name "KABRA_AUTO_"$DIA"_*.mp4" | wc -l)" -eq 3
+          test "$(find 02_SHORTS_LISTOS/diarios -maxdepth 1 -name "METADATOS_"$DIA"_*.json" | wc -l)" -eq 3
+      - name: Instalar YouTube API oficial
+        if: steps.check.outputs.skip != 'true'
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Subir y programar 3 Shorts
+        if: steps.check.outputs.skip != 'true'
+        env:
+          KABRA_PUBLICAR: SI
+          KABRA_DIA: ${{ steps.check.outputs.dia }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python publicar_lote_3.py
+      - name: Registrar Shorts subidos para evitar repetidos
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          test -d publicaciones
+          git add publicaciones/
+          git diff --cached --quiet || (git commit -m "YouTube KABRA 3 Shorts diarios" && git pull --rebase origin main && git push origin HEAD:main)
