@@ -1,3 +1,20 @@
+# ARCHIVADO — plan anterior de 150 Shorts
+
+**Esta campaña fue reemplazada por petición del propietario el 28/11/2026.**
+
+Plan vigente: **21 Shorts en una semana, 3 por día, del 29/11 al 05/12/2026**, con 21 guiones, 21 títulos, siete diálogos de dos voces y horas previstas 13:00, 18:30 y 22:00 Argentina.
+
+- [PLAN DE 21 VIDEOS con 21 guiones y horarios](PLAN_21_SHORTS_20261129_20261205.md)
+- [GENERACION SEMANAL](.github/workflows/kabra-21-shorts-semana.yml)
+- [PRODUCCION ANTICIPADA DE 21 VIDEOS](.github/workflows/kabra-render-21-completos.yml)
+- [SUBIDA A YOUTUBE SOLO CON OAUTH OFICIAL](.github/workflows/kabra-publicar-21-oauth.yml)
+
+**Las 13 publicaciones de Facebook previamente aprobadas siguen programadas; no se confunden con estos 21 MP4.** La publicación de los 21 nuevos Shorts en YouTube todavía depende de Google OAuth; grabar nuevos gameplays mejora la variedad visual.
+
+---
+
+## Documentación histórica (ya no activa)
+
 # KABRA ONLINE — 150 Shorts en 30 días, historias y publicidad animada
 
 ## Fechas y cadencia
