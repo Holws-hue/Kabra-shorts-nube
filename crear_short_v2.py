@@ -71,6 +71,28 @@ def choices(src, duration, seconds, variant):
     shift=(variant*7)%len(top)
     return top[shift:]+top[:shift]
 
+
+def cached_choices(src, duration, seconds, variant):
+    """Cachea analisis de imagen por archivo para reutilizarlo en los 5 Shorts."""
+    cache_path=VIDEOS/".kabra_analisis.json"
+    key=f"{src.name}|{src.stat().st_size}|{duration:.2f}|{seconds}"
+    try:
+        cache=json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    except Exception:
+        cache={}
+    base=cache.get(key)
+    if not base:
+        base=choices(src,duration,seconds,0)
+        cache[key]=base
+        try:
+            cache_path.write_text(json.dumps(cache,ensure_ascii=False),encoding="utf-8")
+        except Exception:
+            pass
+    if not base:
+        return []
+    shift=(variant*7)%len(base)
+    return base[shift:]+base[:shift]
+
 def font(size):
     for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
               "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
@@ -154,7 +176,7 @@ def main():
             dur,has_video,has_audio=media_info(p)
             if not has_video or dur<seconds+1:
                 print("Video descartado: sin imagen o muy corto:",p.name,flush=True);continue
-            options=choices(p,dur,seconds,variant)
+            options=cached_choices(p,dur,seconds,variant)
             if options:
                 print("Video valido:",p.name,round(dur,1),"s, opciones:",len(options),flush=True)
                 sources.append({"path":p,"audio":has_audio,"choices":options})
