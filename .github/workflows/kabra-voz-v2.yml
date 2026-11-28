@@ -1,0 +1,94 @@
+name: KABRA V2 - prueba con VOZ natural y videos reales
+
+on:
+  push:
+    paths:
+      - '.prueba/probar_v2.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  crear_v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Obtener archivos
+        uses: actions/checkout@v4
+
+      - name: Descargar TODAS las grabaciones de KABRA
+        env:
+          GH_TOKEN: \${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO .prueba/v2
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n 1)
+          if [ -z "$TAG" ]; then echo "ERROR: No existe Release Videos-kabra"; exit 1; fi
+          echo "RELEASE: $TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, (.size | tostring)] | @tsv' | tee .prueba/v2/archivos_de_release.txt
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          echo "Grabaciones descargadas:"
+          find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -type f -iname '*.mp4' -printf '%f %s bytes\n' | tee .prueba/v2/archivos_descargados.txt
+          test "$(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -type f -iname '*.mp4' | wc -l)" -gt 0
+
+      - name: Instalar FFmpeg y voz neural
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13" "edge-tts>=7,<9" "gTTS>=2.5,<3"
+
+      - name: Generar 25 segundos con narracion natural
+        id: generar
+        shell: bash
+        env:
+          KABRA_VARIANT: '1'
+          KABRA_VOZ: es-AR-TomasNeural
+        run: |
+          set -o pipefail
+          python crear_short_v2.py 2>&1 | tee .prueba/v2/generacion.log
+
+      - name: Subir MP4, imagen y narracion descargables
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-V2-VOZ-VIDEO-Y-VISTA-PREVIA
+          path: |
+            02_SHORTS_LISTOS/*.mp4
+            02_SHORTS_LISTOS/previsualizacion.jpg
+            02_SHORTS_LISTOS/mensaje_del_video.txt
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Guardar informe y vista previa en GitHub
+        if: always()
+        shell: bash
+        env:
+          RESULTADO: \${{ steps.generar.outcome }}
+        run: |
+          set +e
+          mkdir -p .prueba/v2
+          {
+            echo "# KABRA Shorts V2: prueba de narracion y pantalla negra"
+            echo ""
+            echo "Fecha UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Estado de generacion: $RESULTADO"
+            echo "Publicacion YouTube: DESACTIVADA, no se publico nada"
+            echo ""
+            echo "## Grabaciones"
+            if [ -f .prueba/v2/archivos_de_release.txt ]; then cat .prueba/v2/archivos_de_release.txt; else echo "Fallo descarga"; fi
+            echo ""
+            echo "## Ultimas lineas de generacion"
+            if [ -f .prueba/v2/generacion.log ]; then tail -n 45 .prueba/v2/generacion.log; else echo "No inicio la generacion"; fi
+          } > .prueba/v2/informe.md
+          if [ -f 02_SHORTS_LISTOS/previsualizacion.jpg ]; then cp 02_SHORTS_LISTOS/previsualizacion.jpg .prueba/v2/previsualizacion.jpg; fi
+          if [ -f 02_SHORTS_LISTOS/mensaje_del_video.txt ]; then cp 02_SHORTS_LISTOS/mensaje_del_video.txt .prueba/v2/mensaje_del_video.txt; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/v2/
+          if ! git diff --cached --quiet; then
+            git commit -m "Resultado de prueba KABRA V2, audio y video"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
