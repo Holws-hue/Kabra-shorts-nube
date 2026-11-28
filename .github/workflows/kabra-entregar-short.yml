@@ -33,19 +33,19 @@ jobs:
           VIDEO=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4$' | head -n 1)
           if [ -z "$VIDEO" ]; then echo "No hay MP4 en la Release"; exit 1; fi
           echo "Usando video: $VIDEO"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$VIDEO" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir 01_VIDEOS_DEL_JUEGO --clobber
           test -s "01_VIDEOS_DEL_JUEGO/$VIDEO"
 
       - name: Instalar herramientas gratuitas
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          python -m pip install --disable-pip-version-check "Pillow>=10,<13"
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13" "edge-tts>=7,<9" "gTTS>=2.5,<3"
 
       - name: Crear Short con gameplay real
         id: crear
         run: |
-          python crear_short.py
+          python crear_short_v2.py
           test -n "$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name '*.mp4' -size +0c -print -quit)"
 
       - name: Subir MP4 a la Release de entrega para poder importarlo a vidIQ
