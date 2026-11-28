@@ -1,0 +1,68 @@
+name: KABRA - recuperar Short aprobado
+
+on:
+  push:
+    paths:
+      - '.prueba/recuperar.txt'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  recuperar_short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtener Short generado de la prueba exitosa
+        id: recuperar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "kabra-verificar-videos.yml" --limit 30 --json databaseId,conclusion --jq '.[] | select(.conclusion=="success") | .databaseId' | head -n 1)
+          if [ -z "$RUN_ID" ]; then
+            echo "No se encontro ninguna prueba exitosa."
+            exit 1
+          fi
+          echo "Recuperando Short de ejecucion: $RUN_ID"
+          mkdir -p original
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "KABRA-SHORT-PRUEBA" --dir original
+          MP4=$(find original -name '*.mp4' -type f -size +0c | head -n1)
+          test -n "$MP4"
+          cp "$MP4" KABRA-SHORT-PRUEBA.mp4
+          test -s KABRA-SHORT-PRUEBA.mp4
+
+      - name: Crear enlace de entrega en GitHub Release
+        id: entrega
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view kabra-short-para-youtube --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create kabra-short-para-youtube --repo "$GITHUB_REPOSITORY" --target main --title "Short de KABRA - gameplay real" --notes "Archivo MP4 del Short generado por la prueba exitosa de GitHub Actions. Preparado para su importacion a YouTube."
+          fi
+          gh release upload kabra-short-para-youtube KABRA-SHORT-PRUEBA.mp4 --repo "$GITHUB_REPOSITORY" --clobber
+          mkdir -p .prueba
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/kabra-short-para-youtube/KABRA-SHORT-PRUEBA.mp4" > .prueba/url_short.txt
+
+      - name: Guardar resultado
+        if: always()
+        env:
+          RECUPERAR: ${{ steps.recuperar.outcome }}
+          ENTREGAR: ${{ steps.entrega.outcome }}
+        run: |
+          mkdir -p .prueba
+          {
+            echo "# Recuperacion de video KABRA"
+            echo "Fecha UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Archivo: $RECUPERAR"
+            echo "Enlace: $ENTREGAR"
+          } > .prueba/estado_recuperacion.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/url_short.txt .prueba/estado_recuperacion.md 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Enlace del Short KABRA listo" && git push origin HEAD:main)
