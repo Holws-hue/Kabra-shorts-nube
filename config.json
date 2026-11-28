@@ -1,0 +1,27 @@
+{
+  "web": "MUKABRA.COM",
+  "segundos_por_escena": 4,
+  "calidad_crf": 24,
+  "escenas": [
+    {
+      "titulo": "KABRA ONLINE",
+      "subtitulo": "TU AVENTURA COMIENZA"
+    },
+    {
+      "titulo": "EXP X1000",
+      "subtitulo": "LEVELEA Y PROGRESA"
+    },
+    {
+      "titulo": "PVP Y GUILDS",
+      "subtitulo": "PREPARATE PARA EL COMBATE"
+    },
+    {
+      "titulo": "CASTLE SIEGE",
+      "subtitulo": "CONQUISTA EL CASTILLO"
+    },
+    {
+      "titulo": "JUGA GRATIS",
+      "subtitulo": "SUMATE A KABRA ONLINE"
+    }
+  ]
+}
