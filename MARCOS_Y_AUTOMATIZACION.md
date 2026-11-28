@@ -7,7 +7,7 @@
 - Los diez marcos rotan según la variable `KABRA_VARIANT`. Hay Castle Siege, PvP, EXP x1000, eventos y más.
 - `assets/icono_kabra_b64.txt` contiene un recorte comprimido del emblema que el propietario compartió en una captura. Es parte del propio proyecto.
 - `mensajes.json` ofrece 12 mensajes promocionales originales que alternan con las variantes.
-- Voz por defecto: `es-AR-TomasNeural` (Edge TTS; requiere conexión al servicio externo). Si no se genera voz, el Short falla en vez de publicarse mudo.
+- Voces alternadas automáticamente: `es-AR-TomasNeural` (masculina) en los Shorts 1, 3 y 5; `es-AR-ElenaNeural` (femenina) en los Shorts 2 y 4. Edge TTS requiere conexión al servicio externo. Si no se genera voz, el Short falla en vez de publicarse mudo.
 - Se inspeccionan fotogramas antes de producir el MP4 para evitar escenas negras. El resultado se codifica H.264 + AAC.
 
 ## Producción de dos videos nuevos
@@ -18,9 +18,9 @@ La acción [**KABRA V3 — generar dos Shorts con marcos y voz**](https://github
 
 La acción [**KABRA — 5 Shorts diarios con marcos y voz**](https://github.com/Holws-hue/Kabra-shorts-nube/actions/workflows/kabra-5-shorts-diarios.yml) está programada para **08:15 de Argentina** todos los días.
 
-- Descarga las grabaciones originales de la Release `Videos-kabra`, normalmente una sola vez por lote.
-- Genera cinco videos con distinta selección de escenas, marco y locución.
-- Guarda 5 MP4 en el artifact `KABRA-5-SHORTS-CON-VOZ` y en una Release diaria.
+- Descarga las **3 grabaciones nuevas** de la Release `Videos-kabra` (no usa los dos MP4 viejos, porque fueron reemplazados), normalmente una sola vez por lote.
+- Genera cinco videos con distinta selección de escenas con movimiento, posiciones visuales (arriba/centro/abajo), marco y locución **hombre/mujer/hombre/mujer/hombre**.
+- Guarda 5 MP4 y sus **metadatos/guiones** en el artifact `KABRA-5-SHORTS-CON-VOZ` y en una Release diaria.
 - Si no se puede generar un video visible o narrado, la acción falla y NO publica contenidos incompletos.
 - Registra la fecha para no producir duplicados del mismo día.
 
@@ -33,10 +33,10 @@ Conectar OAuth y activar la subida requiere:
 2. Crear un cliente OAuth para el canal `@mukabra` (scopes `youtube.upload` y `youtube.readonly`). Asegurarse de cumplir las verificaciones y políticas de YouTube; algunos proyectos no auditados solo pueden subir videos privados. Tokens OAuth externos en modo Testing pueden vencer a los 7 días.
 3. Guardar en **Settings → Secrets and variables → Actions → Secrets** de este repositorio privado los secretos `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`. NO subirlos a archivos ni enviarlos por chat.
 4. En **Settings → Secrets and variables → Actions → Variables**, crear `KABRA_AUTO_PUBLICAR` con valor `SI`. Sin esta variable el sistema genera los MP4 pero NO publica en YouTube.
-5. Si la API admite la programación pública, `publicar_lote_5.py` prepara cinco publicaciones para 11:00, 13:00, 15:00, 17:00 y 19:00 (hora de Argentina). Las subidas pueden quedar privadas si YouTube restringe el proyecto OAuth.
+5. Una vez que OAuth esté autorizado y se active `KABRA_AUTO_PUBLICAR=SI`, `publicar_lote_5.py` programa **12:00, 15:30, 18:30, 20:30 y 22:30 (Argentina)**, alternando voces. Los horarios son una prueba inicial, no hay datos estadísticamente robustos de audiencia en este canal. Los datos limitados de vidIQ sugirieron más actividad muestreada los martes entre 15 y 18 h. Verificá en YouTube Studio → Analytics → Público → Cuándo tus espectadores están en YouTube. La publicación real depende de que la API/credenciales funcionen; si no, se generan solo los MP4.
 6. **Este repositorio figura como público**: hacelo privado si no querés que otros vean los videos de origen, los marcos y las versiones generadas. Nunca guardar credenciales en archivos.
 
-**Advertencia editorial:** hoy solo hay dos grabaciones fuente de ~26 y ~64 segundos. Publicar cinco versiones diarias de ese material puede producir Shorts demasiado parecidos, lo que podría perjudicar el canal. Conviene agregar grabaciones nuevas periódicamente.
+**Advertencia editorial:** ahora hay tres grabaciones nuevas. Publicar cinco versiones todos los días de solo tres archivos puede generar material demasiado parecido. Conviene subir grabaciones nuevas regularmente. La automatización no puede garantizar cinco ideas editorialmente únicas sin más gameplay.
 
 ## Para ver el primer lote
 
