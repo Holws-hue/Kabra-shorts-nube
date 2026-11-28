@@ -29,7 +29,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p 01_VIDEOS_DEL_JUEGO
+          mkdir -p .prueba 01_VIDEOS_DEL_JUEGO
+          exec > >(tee .prueba/diagnostico.txt) 2>&1
+          trap 'echo "Comando fallido: $BASH_COMMAND"' ERR
           if ! gh release view videos-kabra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "ERROR: No existe la Release con etiqueta videos-kabra."
             exit 1
@@ -74,7 +76,11 @@ jobs:
               echo "- Resultado: Release encontrada, MP4 descargado y Short generado."
               echo "- Descarga: Actions -> esta ejecucion -> Artifacts -> KABRA-SHORT-PRUEBA"
             else
-              echo "- Resultado: no fue posible generar. Abrir los logs de Actions para ver el motivo."
+              echo "- Resultado: no fue posible generar. Mensaje del diagnostico:"
+              echo
+              echo "\x60\x60\x60text"
+              if [ -f .prueba/diagnostico.txt ]; then tail -n 35 .prueba/diagnostico.txt; else echo "Sin log de diagnostico"; fi
+              echo "\x60\x60\x60"
             fi
             echo "- Publicacion en YouTube: DESACTIVADA (no se subio nada)."
           } > .prueba/resultado.md
