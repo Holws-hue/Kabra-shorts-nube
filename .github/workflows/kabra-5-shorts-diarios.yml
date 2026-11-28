@@ -67,6 +67,7 @@ jobs:
           for I in 1 2 3 4 5; do
             export KABRA_VARIANT="$((DAY*5+I-1))"
             if [ "$((I%2))" -eq 1 ]; then export KABRA_VOZ="es-AR-TomasNeural"; else export KABRA_VOZ="es-AR-ElenaNeural"; fi
+            export KABRA_GUION_AUTO="$(python guiones_kabra.py "$DIA" "$I" "$KABRA_VARIANT")"
             echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), guion $((KABRA_VARIANT%12+1)), voz $KABRA_VOZ"
             python crear_short_v2.py
             MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
