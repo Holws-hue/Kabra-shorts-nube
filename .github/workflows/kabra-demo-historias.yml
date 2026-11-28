@@ -1,0 +1,71 @@
+name: KABRA - prueba de videos con historia, animacion y dialogo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.prueba/probar_historia_animada.txt'
+permissions:
+  contents: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar videos reales y la imagen publicitaria
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO 03_PUBLICIDAD_MENSUAL/202611
+          gh release download Videos-kabra --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          gh release download kabra-publicidad-202611 --repo "$GITHUB_REPOSITORY" --pattern 'KABRA_202611_01_STORY.jpg' --dir 03_PUBLICIDAD_MENSUAL/202611 --clobber
+      - name: Instalar editor, animaciones y voces
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Renderizar Short con cinco capitulos y dos voces
+        shell: bash
+        env:
+          KABRA_VARIANT: '24'
+          KABRA_VOZ: es-AR-TomasNeural
+          KABRA_USAR_MARCOS: '1'
+        run: |
+          set -euo pipefail
+          export KABRA_GUION_AUTO="$(python guiones_kabra.py 20261129 5 24 --dialogo)"
+          printf "GUIÓN DE PRUEBA:\n%s\n" "$KABRA_GUION_AUTO"
+          python crear_short_v2.py
+          FILE=$(find 02_SHORTS_LISTOS -maxdepth 1 -name 'KABRA_SHORT_VOZ_*.mp4' -type f | head -n1)
+          test -s "$FILE"
+          cp "$FILE" DEMO_SHORT_DIALOGO_ANIMADO.mp4
+          cp 02_SHORTS_LISTOS/previsualizacion.jpg DEMO_SHORT_PREVIEW.jpg
+          ffprobe -v error -show_entries format=duration:stream=codec_type -of json DEMO_SHORT_DIALOGO_ANIMADO.mp4
+      - name: Animar historia con voz femenina o masculina
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -c "from pathlib import Path;from historias_animadas_mes import one;one('202611',0,Path('03_PUBLICIDAD_MENSUAL/202611'))"
+          cp 03_PUBLICIDAD_MENSUAL/202611/KABRA_202611_01_ANIMADA.mp4 DEMO_STORY_CON_VOZ.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_type -of json DEMO_STORY_CON_VOZ.mp4
+      - name: Guardar dos videos de prueba y previsualizacion
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-DEMO-HISTORIAS-Y-ANIMACIONES
+          path: |
+            DEMO_SHORT_DIALOGO_ANIMADO.mp4
+            DEMO_STORY_CON_VOZ.mp4
+            DEMO_SHORT_PREVIEW.jpg
+          retention-days: 7
+      - name: Publicar archivos de prueba en GitHub Releases (NO en redes sociales)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="kabra-demo-historias"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA - demo de dialogos y animaciones" --notes "Pruebas de clips con dialogo hombre/mujer y Story animada con voz. No publicadas en YouTube/Facebook."
+          gh release upload "$TAG" DEMO_SHORT_DIALOGO_ANIMADO.mp4 DEMO_STORY_CON_VOZ.mp4 DEMO_SHORT_PREVIEW.jpg --clobber --repo "$GITHUB_REPOSITORY"
