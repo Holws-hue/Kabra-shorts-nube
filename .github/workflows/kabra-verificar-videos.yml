@@ -34,17 +34,19 @@ jobs:
           trap 'echo "Comando fallido: $BASH_COMMAND"' ERR
           echo "Releases disponibles en el repositorio:"
           gh release list --repo "$GITHUB_REPOSITORY" --limit 20 || true
-          if ! gh release view videos-kabra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "ERROR: No existe la Release con etiqueta videos-kabra."
+          RELEASE_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n 1 || true)
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "ERROR: No existe la Release publicada con etiqueta Videos-kabra (ignorando mayusculas)."
             exit 1
           fi
-          VIDEO=$(gh release view videos-kabra --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4$' | head -n 1 || true)
+          echo "Usando Release: $RELEASE_TAG"
+          VIDEO=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4$' | head -n 1 || true)
           if [ -z "$VIDEO" ]; then
             echo "ERROR: La Release videos-kabra existe pero no contiene archivos .mp4."
             exit 1
           fi
           echo "Video encontrado: $VIDEO"
-          gh release download videos-kabra --repo "$GITHUB_REPOSITORY" --pattern "$VIDEO" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$VIDEO" --dir 01_VIDEOS_DEL_JUEGO --clobber
           test -s "01_VIDEOS_DEL_JUEGO/$VIDEO"
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
