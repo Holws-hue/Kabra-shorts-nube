@@ -32,6 +32,8 @@ jobs:
           mkdir -p .prueba 01_VIDEOS_DEL_JUEGO
           exec > >(tee .prueba/diagnostico.txt) 2>&1
           trap 'echo "Comando fallido: $BASH_COMMAND"' ERR
+          echo "Releases disponibles en el repositorio:"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 20 || true
           if ! gh release view videos-kabra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "ERROR: No existe la Release con etiqueta videos-kabra."
             exit 1
