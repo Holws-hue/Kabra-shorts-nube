@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio, io, json, math, os, shutil, subprocess, sys, tempfile
 from datetime import datetime
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageStat
+from PIL import Image, ImageDraw, ImageFont, ImageStat, ImageChops
 
 ROOT = Path(__file__).resolve().parent
 VIDEOS = ROOT / "01_VIDEOS_DEL_JUEGO"
@@ -45,20 +45,31 @@ def quality(im):
     return st.mean[0],st.stddev[0],st.mean[0]+2*st.stddev[0]
 
 def choices(src, duration, seconds, variant):
-    if duration<=seconds+.1: return []
-    count=min(20,max(9,int(duration//20)+5))
-    maximum=max(0.,duration-seconds-.2)
-    scores=[]
+    """Elige ventanas visibles y con movimiento, no solo las mas luminosas."""
+    if duration <= seconds + .15:
+        return []
+    maximum = max(0., duration - seconds - .18)
+    count = min(44, max(7, int(maximum/2.8)))
+    scores = []
     for i in range(count):
-        start=maximum*(i+.25)/count
+        start = maximum * (i+.25) / count
         try:
-            mean,sd,score=quality(frame(src,start+seconds/2))
-            if mean>=12 or sd>=11: scores.append((round(score,2),round(start,2),round(mean,1),round(sd,1)))
+            im1=frame(src,start+.75)
+            im2=frame(src,start+seconds*.75)
+            mean,sd,quality_score=quality(im1)
+            motion=ImageStat.Stat(ImageChops.difference(im1.convert("L"),im2.convert("L"))).mean[0]
+            if mean>=13 or sd>=12:
+                final_score = quality_score + min(motion,70)*1.6
+                scores.append((round(final_score,2), round(start,2), round(mean,1), round(sd,1)))
         except Exception as e:
-            print("No se pudo muestrear:",src.name,round(start,1),str(e)[:80],flush=True)
+            print("Sin frame:",src.name,round(start,1),str(e)[:60],flush=True)
+    # Variar tomas entre videos: conservamos 80% de las buenas, no solo las 5 mejores.
     scores.sort(reverse=True)
-    top=scores[:max(5,math.ceil(len(scores)*.55))]
-    return top[variant%len(top):]+top[:variant%len(top)] if top else []
+    top=scores[:max(6,math.ceil(len(scores)*.8))]
+    if not top:
+        return []
+    shift=(variant*7)%len(top)
+    return top[shift:]+top[:shift]
 
 def font(size):
     for p in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -89,11 +100,13 @@ def overlay(path,scene,web):
     center(d,"MU S6 EP3 • JUGÁ GRATIS",1132,27,white)
     img.save(path)
 
-def render(src,start,seconds,audio,over,dest):
+def render(src,start,seconds,audio,over,dest,position=0):
+    # Posicion de gameplay variable: arriba, centro o abajo, sin cortar el juego.
+    vertical=["(H-h)/2-55","(H-h)/2","(H-h)/2+55"][position%3]
     vf=("[0:v]split=2[b0][f0];"
         "[b0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=18:2,eq=brightness=-0.08[bg];"
         "[f0]scale=696:840:force_original_aspect_ratio=decrease,format=yuva420p[fg];"
-        "[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto[base];"
+        f"[bg][fg]overlay=(W-w)/2:{vertical}:format=auto[base];"
         "[base][1:v]overlay=0:0:format=auto,format=yuv420p[v]")
     args=[FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-y",
           "-ss",str(start),"-i",str(src),"-loop","1","-i",str(over)]
@@ -164,11 +177,19 @@ def main():
         engine=narration(text,speech,voice)
         duration_voice,_,_=media_info(speech)
         total=len(scenes)*seconds
-        if duration_voice>total-.5:
-            raise RuntimeError(f"La locucion dura {duration_voice:.1f}s y el video {total}s: acorta el mensaje o agranda las escenas")
+        if duration_voice>total-.4:
+            # Ajuste moderado de tempo para locuciones femeninas/masculinas mas largas.
+            tempo=duration_voice/(total-.65)
+            if tempo>1.42:
+                raise RuntimeError(f"Locucion demasiado larga: {duration_voice:.1f}s para {total}s")
+            sped=tmp/"voz_ajustada.mp3"
+            run([FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-y",
+                 "-i",str(speech),"-af",f"atempo={tempo:.3f}","-c:a","libmp3lame","-q:a","3",str(sped)])
+            speech=sped
+            print("Voz ajustada moderadamente (x",round(tempo,3),")",flush=True)
         pieces=[]
         for i,sc in enumerate(scenes):
-            source=sources[(i+variant)%len(sources)]
+            source=sources[(2*i+variant)%len(sources)] if len(sources)%2==1 else sources[(i+variant)%len(sources)]
             quality_score,start,bright,contrast=source["choices"][(i//len(sources))%len(source["choices"])]
             ov=tmp/f"overlay_{i}.png";part=tmp/f"clip_{i}.mp4"
             if os.environ.get("KABRA_USAR_MARCOS","1") == "1":
@@ -177,7 +198,7 @@ def main():
             else:
                 overlay(ov,sc,cfg.get("web","MUKABRA.COM"))
             print(f"Escena {i+1}: {source['path'].name} en {start}s; brillo {bright} contraste {contrast}",flush=True)
-            render(source["path"],start,seconds,source["audio"],ov,part)
+            render(source["path"],start,seconds,source["audio"],ov,part,position=i+variant)
             img=frame(part,seconds/2)
             cropped=img.crop((25,int(img.height*.25),img.width-25,int(img.height*.75)))
             mean,sd,_=quality(cropped)
