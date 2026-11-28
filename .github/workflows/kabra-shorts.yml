@@ -1,0 +1,93 @@
+name: KABRA Shorts - crear en la nube
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar en YouTube PUBLICAMENTE (desactivado = solo prueba)'
+        type: boolean
+        required: true
+        default: false
+
+# La programacion diaria se activa DESPUES de revisar una prueba y autorizar YouTube.
+# No agregar 'schedule' hasta que haya grabaciones y el usuario apruebe la automatizacion.
+permissions:
+  contents: write
+
+concurrency:
+  group: kabra-shorts-dia
+  cancel-in-progress: false
+
+jobs:
+  crear_short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Obtener repositorio
+        uses: actions/checkout@v4
+
+      - name: Fecha Argentina y control de duplicados
+        id: fecha
+        shell: bash
+        run: |
+          DIA=$(TZ=America/Argentina/Buenos_Aires date +%F)
+          echo "dia=$DIA" >> "$GITHUB_OUTPUT"
+          if [ -f "publicaciones/$DIA.txt" ]; then
+            echo "ya_publicado=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ya_publicado=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "KABRA_VARIANT=$(TZ=America/Argentina/Buenos_Aires date +%j)" >> "$GITHUB_ENV"
+
+      - name: Verificar que haya gameplay real
+        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        shell: bash
+        run: |
+          if ! find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.mkv' -o -iname '*.webm' \) | grep -q .; then
+            echo "ERROR: Falta subir grabaciones reales a 01_VIDEOS_DEL_JUEGO"
+            exit 1
+          fi
+
+      - name: Instalar Python
+        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar FFmpeg y Pillow
+        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Crear Short vertical
+        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        run: python crear_short.py
+
+      - name: Guardar MP4 descargable durante 7 dias
+        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA_SHORT_${{ steps.fecha.outputs.dia }}
+          path: 02_SHORTS_LISTOS/*.mp4
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Publicar en YouTube @mukabra (solo cuando se marque publicar)
+        if: inputs.publicar && steps.fecha.outputs.ya_publicado != 'true'
+        env:
+          KABRA_PUBLICAR: SI
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python subir_youtube.py
+
+      - name: Registrar publicacion para prevenir duplicados
+        if: inputs.publicar && steps.fecha.outputs.ya_publicado != 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add publicaciones/
+          git commit -m "KABRA Short publicado ${{ steps.fecha.outputs.dia }}"
+          git push
