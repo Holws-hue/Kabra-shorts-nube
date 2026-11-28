@@ -150,7 +150,14 @@ def main():
     if not sources: raise RuntimeError("Los videos subidos no tienen escenas visibles, NO se creara un Short negro")
     print("Fuentes con imagen visible:",len(sources),flush=True)
     filename=OUT/("KABRA_SHORT_VOZ_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".mp4")
-    text=TEXTOS[variant%len(TEXTOS)]
+    catalog=TEXTOS
+    user_catalog=ROOT/"mensajes.json"
+    if user_catalog.is_file():
+        data=json.loads(user_catalog.read_text(encoding="utf-8"))
+        candidate=data.get("mensajes",[])
+        if isinstance(candidate,list) and candidate and all(isinstance(t,str) and 15<len(t)<1000 for t in candidate):
+            catalog=candidate
+    text=catalog[variant%len(catalog)]
     (OUT/"mensaje_del_video.txt").write_text(text+"\n",encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="kabra_v2_") as d:
         tmp=Path(d); speech=tmp/"voz.mp3"
