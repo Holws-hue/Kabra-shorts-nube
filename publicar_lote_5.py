@@ -37,6 +37,10 @@ def main():
         raise SystemExit("OAuth no pertenece a @mukabra. No se publicara ningun video.")
     planned=[(12,0),(15,30),(18,30),(20,30),(22,30)]
     now=datetime.now(ZONE)
+    # Lotes completos: si la ejecucion llega tarde, los 5 salen manana.
+    first_release=datetime.combine(day,time(*planned[0]),tzinfo=ZONE)
+    batch_day=day if first_release>now+timedelta(minutes=45) else day+timedelta(days=1)
+    print("Día programado de los cinco Shorts:",batch_day,flush=True)
     for index,video in enumerate(files):
         slot=index+1
         meta_path=ROOT/"02_SHORTS_LISTOS"/"diarios"/f"METADATOS_{daycode}_{slot:02d}.json"
@@ -44,9 +48,7 @@ def main():
             raise SystemExit("No se publica sin metadatos: "+str(meta_path))
         meta=json.loads(meta_path.read_text(encoding="utf-8"))
         title=meta["title"];desc=meta["description"]
-        when=datetime.combine(day,time(*planned[index]),tzinfo=ZONE)
-        if when <= now+timedelta(minutes=30):
-            when=when+timedelta(days=1)
+        when=datetime.combine(batch_day,time(*planned[index]),tzinfo=ZONE)
         # Prevenir dos publicaciones en el mismo horario si se ejecuta dos veces.
         target_day=when.strftime("%Y%m%d")
         marker=ROOT/"publicaciones"/(target_day+"_auto_"+str(slot)+".txt")
