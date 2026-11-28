@@ -1,1 +1,1 @@
-Revisar todas las Releases existentes, detectar MP4 y diagnosticar. NO publicar.
+Prueba funcional con etiqueta case-insensitive Videos-kabra. Un MP4 -> short sin YouTube.
