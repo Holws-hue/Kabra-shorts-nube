@@ -1,0 +1,94 @@
+name: KABRA V3 - generar dos Shorts con marcos y voz
+on:
+  push:
+    paths:
+      - '.prueba/generar_v3.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar los 2 gameplay de KABRA
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO .prueba/v3
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -1)
+          if [ -z "$TAG" ]; then echo "No existe Videos-kabra"; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          find 01_VIDEOS_DEL_JUEGO -name '*.mp4' -printf '%f %s bytes\n' | tee .prueba/v3/origenes.txt
+          test "$(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -name '*.mp4' | wc -l)" -ge 2
+      - name: Instalar ffmpeg y voz neural
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13" "edge-tts>=7,<9" "gTTS>=2.5,<3"
+      - name: Generar versiones MARCO 03 y MARCO 04 con voz diferente
+        id: renderizar
+        shell: bash
+        env:
+          KABRA_USAR_MARCOS: '1'
+          KABRA_VOZ: es-AR-TomasNeural
+        run: |
+          set -euo pipefail
+          mkdir -p entregables .prueba/v3
+          for VARIANT in 2 3; do
+            export KABRA_VARIANT="$VARIANT"
+            NUM=$(printf '%02d' "$((VARIANT+1))")
+            echo "Creando variante $VARIANT, MARCO_$NUM"
+            python crear_short_v2.py 2>&1 | tee ".prueba/v3/video_$NUM.log"
+            VIDEO=$(find 02_SHORTS_LISTOS -maxdepth 1 -name 'KABRA_SHORT_VOZ_*.mp4' -type f -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+            test -s "$VIDEO"
+            cp "$VIDEO" "entregables/KABRA-V3-MARCO-$NUM.mp4"
+            cp 02_SHORTS_LISTOS/previsualizacion.jpg "entregables/VISTA-MARCO-$NUM.jpg"
+            cp 02_SHORTS_LISTOS/mensaje_del_video.txt "entregables/VOZ-MARCO-$NUM.txt"
+            ffprobe -v error -show_entries stream=codec_name,codec_type -of compact "entregables/KABRA-V3-MARCO-$NUM.mp4"
+          done
+      - name: Publicar los DOS MP4 en GitHub Releases (no en YouTube)
+        id: entrega
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=kabra-marcos-v3
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA Shorts V3 - marcos y narracion" --notes "Dos Shorts de gameplay real con el icono de KABRA, marcos transparentes originales y narracion argentina. Archivos para revisar antes de publicar en YouTube."
+          fi
+          gh release upload "$TAG" entregables/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Guardar informe de generacion
+        if: always()
+        shell: bash
+        env:
+          RENDER: ${{ steps.renderizar.outcome }}
+          ENTREGA: ${{ steps.entrega.outcome }}
+        run: |
+          mkdir -p .prueba/v3
+          {
+            echo "# KABRA V3 - nuevos videos con marcos y voz"
+            echo "Fecha UTC $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "Render: $RENDER"
+            echo "Entrega: $ENTREGA"
+            echo "No se publica en YouTube automaticamente en esta prueba."
+            if [ "$ENTREGA" = "success" ]; then
+              echo "MARCO 03: https://github.com/$GITHUB_REPOSITORY/releases/download/kabra-marcos-v3/KABRA-V3-MARCO-03.mp4"
+              echo "MARCO 04: https://github.com/$GITHUB_REPOSITORY/releases/download/kabra-marcos-v3/KABRA-V3-MARCO-04.mp4"
+            fi
+            for f in .prueba/v3/video_*.log; do
+              if [ -f "$f" ]; then echo "--- $f"; tail -n 15 "$f"; fi
+            done
+          } > .prueba/v3/resultado.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/v3/
+          if ! git diff --cached --quiet; then
+            git commit -m "Resultado de dos Shorts V3 con marcos y voz"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
