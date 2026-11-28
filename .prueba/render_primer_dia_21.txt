@@ -1,0 +1,1 @@
+Renderizar y verificar los 3 videos del 29/11 como prueba real: relato Tomas, accion Elena, conversacion Tomas/Elena; subir los 3 MP4 unicamente a GitHub Releases, no a redes sociales.
