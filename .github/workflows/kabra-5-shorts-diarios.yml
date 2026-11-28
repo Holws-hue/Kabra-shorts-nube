@@ -1,0 +1,135 @@
+name: KABRA - 5 Shorts diarios con marcos y voz
+on:
+  schedule:
+    - cron: '15 11 * * *' # 08:15 Argentina: genera 5 versiones; YouTube opt-in aparte
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: kabra-lote-diario
+  cancel-in-progress: false
+
+jobs:
+  cinco_shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar lote del dia
+        id: comprobar
+        shell: bash
+        run: |
+          DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
+          echo "dia=$DIA" >> "$GITHUB_OUTPUT"
+          if [ -f "generaciones/$DIA.txt" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Lote del dia $DIA ya generado. No se repetira."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Descargar las grabaciones reales
+        if: steps.comprobar.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n1)
+          if [ -z "$TAG" ]; then echo "No esta la Release Videos-kabra"; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          test "$(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -iname '*.mp4' -size +100k | wc -l)" -gt 0
+
+      - name: Instalar FFmpeg y voces neuronales
+        if: steps.comprobar.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Crear 5 videos con voz y marco distinto
+        if: steps.comprobar.outputs.skip != 'true'
+        id: crear
+        shell: bash
+        env:
+          KABRA_VOZ: es-AR-TomasNeural
+          KABRA_USAR_MARCOS: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p 02_SHORTS_LISTOS/diarios
+          DAY=$(TZ=America/Argentina/Buenos_Aires date +%j)
+          DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
+          for I in 1 2 3 4 5; do
+            export KABRA_VARIANT="$((DAY*5+I-1))"
+            echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), guion $((KABRA_VARIANT%12+1))"
+            python crear_short_v2.py
+            MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+            test -s "$MP4"
+            SLOT=$(printf '%02d' "$I")
+            DEST="02_SHORTS_LISTOS/diarios/KABRA_AUTO_$DIA_$SLOT.mp4"
+            cp "$MP4" "$DEST"
+            cp 02_SHORTS_LISTOS/previsualizacion.jpg "02_SHORTS_LISTOS/diarios/VISTA_$DIA_$SLOT.jpg"
+            cp 02_SHORTS_LISTOS/mensaje_del_video.txt "02_SHORTS_LISTOS/diarios/MENSAJE_$DIA_$SLOT.txt"
+            ffprobe -v error -show_entries format=duration -of default=nokey=1:noprint_wrappers=1 "$DEST"
+            echo "$DEST" >> 02_SHORTS_LISTOS/diarios/manifest.txt
+          done
+          test "$(find 02_SHORTS_LISTOS/diarios -name '*.mp4' -size +0c | wc -l)" -eq 5
+
+      - name: Guardar 5 Shorts descargables
+        if: steps.comprobar.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-5-SHORTS-CON-VOZ
+          path: 02_SHORTS_LISTOS/diarios/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Guardar lote en GitHub Releases
+        if: steps.comprobar.outputs.skip != 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="kabra-auto-$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA - 5 Shorts diarios con voz y marcos" --notes "Cinco videos de gameplay real, narracion argentina, marcos distintos. La carga a YouTube necesita OAuth y KABRA_AUTO_PUBLICAR=SI."
+          gh release upload "$TAG" 02_SHORTS_LISTOS/diarios/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Publicar en YouTube si el propietario activo la conexion oficial
+        if: steps.comprobar.outputs.skip != 'true' && vars.KABRA_AUTO_PUBLICAR == 'SI'
+        id: youtube
+        env:
+          KABRA_PUBLICAR: SI
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python publicar_lote_5.py
+
+      - name: Registrar resultado y prevenir generacion duplicada
+        if: always() && steps.comprobar.outputs.skip != 'true'
+        env:
+          CREAR: ${{ steps.crear.outcome }}
+          RELEASE: ${{ steps.release.outcome }}
+          YOUTUBE: ${{ steps.youtube.outcome }}
+        shell: bash
+        run: |
+          mkdir -p generaciones
+          DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
+          {
+            echo "Fecha AR: $DIA"
+            echo "Render 5 videos: $CREAR"
+            echo "Entregables: $RELEASE"
+            echo "YouTube: $YOUTUBE"
+          } > "generaciones/$DIA.resultado.txt"
+          if [ "$CREAR" = "success" ] && [ "$RELEASE" = "success" ]; then
+            cp "generaciones/$DIA.resultado.txt" "generaciones/$DIA.txt"
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add generaciones/ publicaciones/
+          git diff --cached --quiet || (git commit -m "KABRA 5 Shorts del $DIA" && git pull --rebase origin main && git push origin HEAD:main)
