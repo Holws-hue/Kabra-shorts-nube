@@ -6,7 +6,7 @@
 - La **zona central es transparente** para ver el gameplay. El video se renderiza con `crear_short_v2.py`, con `KABRA_USAR_MARCOS=1`.
 - Los diez marcos rotan según la variable `KABRA_VARIANT`. Hay Castle Siege, PvP, EXP x1000, eventos y más.
 - `assets/icono_kabra_b64.txt` contiene un recorte comprimido del emblema que el propietario compartió en una captura. Es parte del propio proyecto.
-- `mensajes.json` ofrece 12 mensajes promocionales originales que alternan con las variantes.
+- `mensajes.json` conserva 12 guiones originales como respaldo. `guiones_kabra.py` combina introducciones, textos promocionales por tema y llamados a la acción para preparar cinco mensajes nuevos cada día; no necesita una API de texto de pago.
 - Voces alternadas automáticamente: `es-AR-TomasNeural` (masculina) en los Shorts 1, 3 y 5; `es-AR-ElenaNeural` (femenina) en los Shorts 2 y 4. Edge TTS requiere conexión al servicio externo. Si no se genera voz, el Short falla en vez de publicarse mudo.
 - Se inspeccionan fotogramas antes de producir el MP4 para evitar escenas negras. El resultado se codifica H.264 + AAC.
 
@@ -24,7 +24,7 @@ La acción [**KABRA — 5 Shorts diarios con marcos y voz**](https://github.com/
 - Si no se puede generar un video visible o narrado, la acción falla y NO publica contenidos incompletos.
 - Registra la fecha para no producir duplicados del mismo día.
 
-### Publicación en YouTube, todavía NO habilitada
+### Publicación en YouTube, todavía NO habilitada (comprobado 28/11/2026)
 
 **Importante: crear automáticamente cinco videos NO significa que se suban automáticamente a YouTube.** vidIQ en su plan actual solo permite tres subidas diarias; para cinco necesitamos un proyecto propio de **YouTube Data API v3**.
 
