@@ -40,7 +40,66 @@ jobs:
             exit 1
           fi
           echo "Usando Release: $RELEASE_TAG"
-          VIDEO=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4$' | head -n 1 || true)
+          VIDEO=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4
+          if [ -z "$VIDEO" ]; then
+            echo "ERROR: La Release videos-kabra existe pero no contiene archivos .mp4."
+            exit 1
+          fi
+          echo "Video encontrado: $VIDEO"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          test -s "01_VIDEOS_DEL_JUEGO/$VIDEO"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13" "edge-tts>=7,<9" "gTTS>=2.5,<3"
+          python crear_short_v2.py
+          test -n "$(find 02_SHORTS_LISTOS -maxdepth 1 -name '*.mp4' -size +0c -print -quit)"
+          echo "PRUEBA OK: el Short se genero sin publicar nada en YouTube."
+
+      - name: Guardar Short para descargar, si existe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-SHORT-PRUEBA
+          path: 02_SHORTS_LISTOS/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Registrar resultado en el repositorio
+        if: always()
+        shell: bash
+        env:
+          ESTADO: ${{ steps.probar.outcome }}
+        run: |
+          mkdir -p .prueba
+          {
+            echo "# Resultado de prueba KABRA"
+            echo
+            echo "- Fecha (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "- Comprobacion: $ESTADO"
+            if [ "$ESTADO" = "success" ]; then
+              echo "- Resultado: Release encontrada, MP4 descargado y Short generado."
+              echo "- Descarga: Actions -> esta ejecucion -> Artifacts -> KABRA-SHORT-PRUEBA"
+            else
+              echo "- Resultado: no fue posible generar. Mensaje del diagnostico:"
+              echo
+              echo "\x60\x60\x60text"
+              if [ -f .prueba/diagnostico.txt ]; then tail -n 35 .prueba/diagnostico.txt; else echo "Sin log de diagnostico"; fi
+              echo "\x60\x60\x60"
+            fi
+            echo "- Publicacion en YouTube: DESACTIVADA (no se subio nada)."
+          } > .prueba/resultado.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/resultado.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Registrar resultado de prueba de videos KABRA"
+            git push origin HEAD:main
+          fi
+
+      - name: Marcar prueba fallida si corresponde
+        if: steps.probar.outcome != 'success'
+        run: exit 1
+ | head -n 1 || true)
           if [ -z "$VIDEO" ]; then
             echo "ERROR: La Release videos-kabra existe pero no contiene archivos .mp4."
             exit 1
@@ -51,7 +110,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           python -m pip install --disable-pip-version-check "Pillow>=10,<13"
-          python crear_short.py
+          python crear_short_v2.py
           test -n "$(find 02_SHORTS_LISTOS -maxdepth 1 -name '*.mp4' -size +0c -print -quit)"
           echo "PRUEBA OK: el Short se genero sin publicar nada en YouTube."
 
