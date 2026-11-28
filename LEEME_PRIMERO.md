@@ -10,14 +10,23 @@ El repositorio ya incluye:
 - `.github/workflows/kabra-shorts.yml`: ejecución manual desde GitHub, inicialmente **sin horario diario**.
 - `subir_youtube.py`: subida mediante autorización OAuth propia, independiente de vidIQ.
 
-## Paso 1 — Subir un video real desde el celular
+## Paso 1 — Subir videos grandes desde el celular (hasta 2 GiB por archivo)
 
-1. Abrí `01_VIDEOS_DEL_JUEGO` en GitHub.
-2. Tocá **Add file → Upload files**. Si no aparece en la app, abrí GitHub desde el navegador en modo escritorio.
-3. Subí por lo menos **un MP4** con juego real de KABRA, de **10 a 60 segundos**, idealmente PvP, un evento o Castle Siege. Ideal: menos de 25 MB si lo subís desde la web de GitHub.
-4. Tocá **Commit changes**. No borres `COLOCA_AQUI_TUS_CLIPS.txt`.
+La subida normal del repositorio tiene limite de 25 MiB. **Para grabaciones mas grandes usamos los adjuntos de una GitHub Release**. En un repositorio privado, los videos permanecen accesibles solo con acceso al repositorio.
 
-**Importante:** si no agregás un video, la ejecución falla con el mensaje «Falta subir grabaciones reales». No hay datos de prueba fingiendo gameplay.
+1. Abri https://github.com/Holws-hue/Kabra-shorts-nube/releases/new desde el navegador del celular.
+2. En **Choose a tag** escribi exactamente **videos-kabra** y selecciona **Create new tag: videos-kabra on publish** (selecciona main si lo pide).
+3. Escribi **Grabaciones de KABRA** como titulo de release.
+4. En **Attach binaries by dropping them here or selecting them**, selecciona tus archivos **.mp4**. Cada archivo debe pesar menos de **2 GiB**. Para primeras pruebas recomendamos entre 50 y 500 MB.
+5. Toca **Publish release**; mantené el navegador abierto hasta que la carga termine.
+6. Los videos se descargan automaticamente al ejecutar GitHub Actions y se recortan; **no hace falta subirlos a la carpeta del repositorio**.
+7. Si necesitas sumar videos mas adelante, entra a **Releases → Grabaciones de KABRA → Edit release** y agrega otros MP4 con nombres distintos.
+
+Enlace directo para crear: https://github.com/Holws-hue/Kabra-shorts-nube/releases/new
+
+**Alternativa para clips cortos de hasta 25 MiB:** agregalos directamente en la carpeta `01_VIDEOS_DEL_JUEGO` mediante **Add file → Upload files → Commit changes**.
+
+Los videos deben contener gameplay real de KABRA y durar al menos 5 segundos. No uses musica de terceros sin licencia. Aunque GitHub Releases admite videos grandes, GitHub Actions depende de minutos y espacio temporario disponibles; un video de varias horas puede requerir recortarlo antes.
 
 ## Paso 2 — Probar SIN publicar
 
