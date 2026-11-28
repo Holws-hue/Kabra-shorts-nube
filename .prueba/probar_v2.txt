@@ -1,1 +1,1 @@
-Probar KABRA Shorts V2 con todos los MP4 disponibles, filtro de pantalla negra, voz argentina y mensajes rotativos; nunca publicar automaticamente.
+Reintentar .prueba/probar_v2.txt despues de corregir GH_TOKEN en Actions. No publicar en YouTube. Fecha local 2026-11-28.
