@@ -3,6 +3,15 @@ name: KABRA Shorts - crear en la nube
 on:
   workflow_dispatch:
     inputs:
+      voz:
+        description: 'Voz para locucion natural'
+        type: choice
+        options:
+          - es-AR-TomasNeural
+          - es-AR-ElenaNeural
+          - es-MX-JorgeNeural
+        default: es-AR-TomasNeural
+        required: true
       publicar:
         description: 'Publicar en YouTube PUBLICAMENTE (desactivado = solo prueba)'
         type: boolean
@@ -77,16 +86,21 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Crear Short vertical
+      - name: Crear Short visible con narracion natural
+        env:
+          KABRA_VOZ: ${{ inputs.voz || 'es-AR-TomasNeural' }}
         if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
-        run: python crear_short.py
+        run: python crear_short_v2.py
 
       - name: Guardar MP4 descargable durante 7 dias
         if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: KABRA_SHORT_${{ steps.fecha.outputs.dia }}
-          path: 02_SHORTS_LISTOS/*.mp4
+          path: |
+            02_SHORTS_LISTOS/*.mp4
+            02_SHORTS_LISTOS/previsualizacion.jpg
+            02_SHORTS_LISTOS/mensaje_del_video.txt
           retention-days: 7
           if-no-files-found: error
 
