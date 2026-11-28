@@ -39,6 +39,21 @@ jobs:
           fi
           echo "KABRA_VARIANT=$(TZ=America/Argentina/Buenos_Aires date +%j)" >> "$GITHUB_ENV"
 
+      - name: Descargar videos grandes desde GitHub Releases
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Los MP4 grandes se agregan como assets de la release "videos-kabra".
+          # Se descargan solo durante esta ejecucion; no se suben al Git normal.
+          if gh release view videos-kabra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Descargando grabaciones desde Releases..."
+            gh release download videos-kabra --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          else
+            echo "No hay release videos-kabra; se usan clips ya presentes en la carpeta del repositorio."
+          fi
+
       - name: Verificar que haya gameplay real
         if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         shell: bash
