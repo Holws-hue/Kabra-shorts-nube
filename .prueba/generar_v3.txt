@@ -1,0 +1,1 @@
+Crear DOS Shorts verticales nuevos a partir de ambos videos reales, usando MARCO 03 y 04, voz natural y mensajes distintos. Guardar en GitHub Releases; no publicar aun en YouTube.
