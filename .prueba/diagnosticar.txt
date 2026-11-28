@@ -1,1 +1,1 @@
-Diagnosticar todas las grabaciones en Release Videos-kabra y el Short que dio pantalla negra. NO publicar en YouTube.
+Reintentar .prueba/diagnosticar.txt despues de corregir GH_TOKEN en Actions. No publicar en YouTube. Fecha local 2026-11-28.
