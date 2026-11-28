@@ -23,6 +23,8 @@ jobs:
       - name: Comprobar el dia de los 21 Shorts
         id: comprobar
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
           echo "dia=$DIA" >> "$GITHUB_OUTPUT"
@@ -34,6 +36,9 @@ jobs:
           elif [ -f "generaciones/21_$DIA.txt" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "Lote del dia $DIA ya generado. No se repetira."
+          elif [ "$(gh release view "kabra-21-$DIA" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(startswith("KABRA_AUTO_") and endswith(".mp4"))] | length' 2>/dev/null || echo 0)" = "3" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Tres MP4 originales ya generados previamente y presentes en la Release kabra-21-$DIA."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "Campaña activa: dia $DIA, 3 de 21 Shorts."
@@ -137,7 +142,7 @@ jobs:
             echo "GENERACION LISTA; SUBIDA A YOUTUBE PENDIENTE DE OAUTH y KABRA_AUTO_PUBLICAR=SI"
           fi
       - name: Publicar en YouTube si el propietario activo la conexion oficial
-        if: steps.comprobar.outputs.skip != 'true' && vars.KABRA_AUTO_PUBLICAR == 'SI'
+        if: false # subida centralizada en workflow KABRA-publicar-21-OAuth
         id: youtube
         env:
           KABRA_PUBLICAR: SI
