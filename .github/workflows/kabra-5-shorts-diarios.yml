@@ -69,10 +69,10 @@ jobs:
             MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
             test -s "$MP4"
             SLOT=$(printf '%02d' "$I")
-            DEST="02_SHORTS_LISTOS/diarios/KABRA_AUTO_$DIA_$SLOT.mp4"
+            DEST="02_SHORTS_LISTOS/diarios/KABRA_AUTO_${DIA}_${SLOT}.mp4"
             cp "$MP4" "$DEST"
-            cp 02_SHORTS_LISTOS/previsualizacion.jpg "02_SHORTS_LISTOS/diarios/VISTA_$DIA_$SLOT.jpg"
-            cp 02_SHORTS_LISTOS/mensaje_del_video.txt "02_SHORTS_LISTOS/diarios/MENSAJE_$DIA_$SLOT.txt"
+            cp 02_SHORTS_LISTOS/previsualizacion.jpg "02_SHORTS_LISTOS/diarios/VISTA_${DIA}_${SLOT}.jpg"
+            cp 02_SHORTS_LISTOS/mensaje_del_video.txt "02_SHORTS_LISTOS/diarios/MENSAJE_${DIA}_${SLOT}.txt"
             ffprobe -v error -show_entries format=duration -of default=nokey=1:noprint_wrappers=1 "$DEST"
             echo "$DEST" >> 02_SHORTS_LISTOS/diarios/manifest.txt
           done
