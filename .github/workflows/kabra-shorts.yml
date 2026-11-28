@@ -47,9 +47,10 @@ jobs:
         run: |
           # Los MP4 grandes se agregan como assets de la release "videos-kabra".
           # Se descargan solo durante esta ejecucion; no se suben al Git normal.
-          if gh release view videos-kabra --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Descargando grabaciones desde Releases..."
-            gh release download videos-kabra --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          RELEASE_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n 1 || true)
+          if [ -n "$RELEASE_TAG" ]; then
+            echo "Descargando grabaciones desde Release: $RELEASE_TAG"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
           else
             echo "No hay release videos-kabra; se usan clips ya presentes en la carpeta del repositorio."
           fi
