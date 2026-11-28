@@ -165,7 +165,7 @@ def narration(text,path,voice):
                         personaje,frase=t.groups()
                         voz="es-AR-TomasNeural" if personaje=="HOMBRE" else "es-AR-ElenaNeural"
                         file=d/f"voz_{i:02d}.mp3"
-                        await edge_tts.Communicate(text=frase,voice=voz,rate="+11%").save(str(file))
+                        await edge_tts.Communicate(text=frase,voice=voz,rate=os.environ.get("KABRA_VOZ_RITMO","+10%"),pitch=("-2Hz" if personaje=="HOMBRE" else "+2Hz")).save(str(file))
                         if not file.is_file() or file.stat().st_size<2000:
                             raise RuntimeError("Falta un turno de voz")
                         audios.append(file)
@@ -185,7 +185,7 @@ def narration(text,path,voice):
     try:
         import edge_tts
         async def go():
-            await edge_tts.Communicate(text=text,voice=voice,rate="+9%").save(str(path))
+            await edge_tts.Communicate(text=text,voice=voice,rate=os.environ.get("KABRA_VOZ_RITMO","+9%"),pitch=os.environ.get("KABRA_VOZ_TONO","+0Hz")).save(str(path))
         asyncio.run(go())
         if path.stat().st_size>6000:
             print("Voz neural:",voice,flush=True)
