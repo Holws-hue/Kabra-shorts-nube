@@ -71,7 +71,7 @@ jobs:
           DAY=$(TZ=America/Argentina/Buenos_Aires date +%j)
           DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
           for I in 1 2 3 4 5; do
-            export KABRA_VARIANT="$((DAY*5+I-1))"
+            export KABRA_VARIANT="$((DAY*7+I*3))"
             if [ "$((I%2))" -eq 1 ]; then export KABRA_VOZ="es-AR-TomasNeural"; else export KABRA_VOZ="es-AR-ElenaNeural"; fi
             if [ "$I" -eq 5 ]; then
               export KABRA_GUION_AUTO="$(python guiones_kabra.py "$DIA" "$I" "$KABRA_VARIANT" --dialogo)"
