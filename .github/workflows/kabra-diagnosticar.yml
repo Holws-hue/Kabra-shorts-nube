@@ -1,0 +1,38 @@
+name: KABRA - diagnosticar videos negros y grabaciones
+on:
+  push:
+    paths: ['.prueba/diagnosticar.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar todos los videos de Release
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          mkdir -p .prueba/analisis originales salida
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install "Pillow>=10,<13" -q
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -1)
+          echo "RELEASE=$TAG"
+          if [ -z "$TAG" ]; then echo "No hay Release Videos-kabra"; exit 1; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, .size] | @tsv' > .prueba/analisis/recursos.txt
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir originales --clobber
+          gh release download "kabra-short-para-youtube" --repo "$GITHUB_REPOSITORY" --pattern "*.mp4" --dir salida --clobber || true
+          python diagnosticar_video.py
+      - name: Guardar resultados
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p .prueba/analisis
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/analisis/
+          git diff --cached --quiet || (git commit -m "Diagnostico de videos y pantalla negra" && git pull --rebase && git push origin HEAD:main)
