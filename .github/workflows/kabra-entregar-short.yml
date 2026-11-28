@@ -1,0 +1,78 @@
+name: KABRA - preparar MP4 para publicar en YouTube
+
+on:
+  push:
+    paths:
+      - '.prueba/entregar.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kabra-entrega
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Encontrar video real en GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n 1)
+          if [ -z "$TAG" ]; then echo "Falta la Release Videos-kabra"; exit 1; fi
+          VIDEO=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Ei '\.mp4$' | head -n 1)
+          if [ -z "$VIDEO" ]; then echo "No hay MP4 en la Release"; exit 1; fi
+          echo "Usando video: $VIDEO"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$VIDEO" --dir 01_VIDEOS_DEL_JUEGO --clobber
+          test -s "01_VIDEOS_DEL_JUEGO/$VIDEO"
+
+      - name: Instalar herramientas gratuitas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13"
+
+      - name: Crear Short con gameplay real
+        run: |
+          python crear_short.py
+          test -n "$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name '*.mp4' -size +0c -print -quit)"
+
+      - name: Subir MP4 a la Release de entrega para poder importarlo a vidIQ
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name '*.mp4' | head -n 1)
+          test -s "$FILE"
+          if ! gh release view "kabra-short-para-youtube" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "kabra-short-para-youtube" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA Short - MP4 listo para revisar" --notes "Short generado a partir del gameplay real de KABRA. Este archivo es para revisión previa a su publicación en YouTube."
+          fi
+          cp "$FILE" "KABRA-SHORT-PRUEBA.mp4"
+          gh release upload "kabra-short-para-youtube" "KABRA-SHORT-PRUEBA.mp4" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/download/kabra-short-para-youtube/KABRA-SHORT-PRUEBA.mp4" > .prueba_url.tmp
+
+      - name: Guardar enlace comprobable
+        run: |
+          mkdir -p .prueba
+          mv .prueba_url.tmp .prueba/url_short.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/url_short.txt
+          git diff --cached --quiet || (git commit -m "Short KABRA listo para YouTube" && git push origin HEAD:main)
+
+      - name: Copia MP4 para descargar desde Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-SHORT-PARA-YOUTUBE
+          path: KABRA-SHORT-PRUEBA.mp4
+          retention-days: 7
