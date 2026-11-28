@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '15 11 * * *' # 08:15 Argentina: genera 5 versiones; YouTube opt-in aparte
   workflow_dispatch:
+  push:
+    paths:
+      - '.prueba/ejecutar_cinco.txt'
 
 permissions:
   contents: write
@@ -55,7 +58,6 @@ jobs:
         id: crear
         shell: bash
         env:
-          KABRA_VOZ: es-AR-TomasNeural
           KABRA_USAR_MARCOS: '1'
         run: |
           set -euo pipefail
@@ -64,7 +66,8 @@ jobs:
           DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
           for I in 1 2 3 4 5; do
             export KABRA_VARIANT="$((DAY*5+I-1))"
-            echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), guion $((KABRA_VARIANT%12+1))"
+            if [ "$((I%2))" -eq 1 ]; then export KABRA_VOZ="es-AR-TomasNeural"; else export KABRA_VOZ="es-AR-ElenaNeural"; fi
+            echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), guion $((KABRA_VARIANT%12+1)), voz $KABRA_VOZ"
             python crear_short_v2.py
             MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
             test -s "$MP4"
@@ -73,6 +76,7 @@ jobs:
             cp "$MP4" "$DEST"
             cp 02_SHORTS_LISTOS/previsualizacion.jpg "02_SHORTS_LISTOS/diarios/VISTA_${DIA}_${SLOT}.jpg"
             cp 02_SHORTS_LISTOS/mensaje_del_video.txt "02_SHORTS_LISTOS/diarios/MENSAJE_${DIA}_${SLOT}.txt"
+            python generar_metadatos.py "$DIA" "$SLOT" "$KABRA_VARIANT" "$KABRA_VOZ"
             ffprobe -v error -show_entries format=duration -of default=nokey=1:noprint_wrappers=1 "$DEST"
             echo "$DEST" >> 02_SHORTS_LISTOS/diarios/manifest.txt
           done
@@ -100,6 +104,19 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA - 5 Shorts diarios con voz y marcos" --notes "Cinco videos de gameplay real, narracion argentina, marcos distintos. La carga a YouTube necesita OAuth y KABRA_AUTO_PUBLICAR=SI."
           gh release upload "$TAG" 02_SHORTS_LISTOS/diarios/* --repo "$GITHUB_REPOSITORY" --clobber
 
+      - name: Comprobar si YouTube OAuth esta listo
+        if: steps.comprobar.outputs.skip != 'true'
+        env:
+          ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          CLIENT: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          AUTO: ${{ vars.KABRA_AUTO_PUBLICAR }}
+        run: |
+          if [ "$AUTO" = "SI" ] && [ -n "$ID" ] && [ -n "$CLIENT" ] && [ -n "$TOKEN" ]; then
+            echo "OAuth presente y autopublicacion activada (sin mostrar secretos)"
+          else
+            echo "GENERACION LISTA; SUBIDA A YOUTUBE PENDIENTE DE OAUTH y KABRA_AUTO_PUBLICAR=SI"
+          fi
       - name: Publicar en YouTube si el propietario activo la conexion oficial
         if: steps.comprobar.outputs.skip != 'true' && vars.KABRA_AUTO_PUBLICAR == 'SI'
         id: youtube
