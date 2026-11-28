@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Carga hasta cinco Shorts KABRA a la cuenta correcta de YouTube.
 SOLO se ejecuta con KABRA_PUBLICAR=SI, credenciales OAuth propias y activacion de Actions.
-Publica de manera programada para 11, 13, 15, 17 y 19 h ARG."""
+Programa a las 12, 15:30, 18:30, 20:30 y 22:30 de Argentina."""
 import os, json, sys
 from pathlib import Path
 from datetime import datetime, time, timedelta
@@ -35,23 +35,26 @@ def main():
     channels=youtube.channels().list(part="id",mine=True).execute().get("items",[])
     if CHANNEL not in [ch.get("id") for ch in channels]:
         raise SystemExit("OAuth no pertenece a @mukabra. No se publicara ningun video.")
-    topics=["CASTLE SIEGE","PVP Y GUILDS","EXP X1000","EVENTOS Y BOSSES","SUMATE A KABRA"]
-    planned=[11,13,15,17,19]
+    planned=[(12,0),(15,30),(18,30),(20,30),(22,30)]
     now=datetime.now(ZONE)
     for index,video in enumerate(files):
         slot=index+1
-        marker=ROOT/"publicaciones"/(daycode+"_auto_"+str(slot)+".txt")
-        if marker.exists():
-            print("Ya entregado, omitiendo",video.name);continue
-        when=datetime.combine(day,time(planned[index],0),tzinfo=ZONE)
-        if when<=now+timedelta(minutes=15):
+        meta_path=ROOT/"02_SHORTS_LISTOS"/"diarios"/f"METADATOS_{daycode}_{slot:02d}.json"
+        if not meta_path.exists():
+            raise SystemExit("No se publica sin metadatos: "+str(meta_path))
+        meta=json.loads(meta_path.read_text(encoding="utf-8"))
+        title=meta["title"];desc=meta["description"]
+        when=datetime.combine(day,time(*planned[index]),tzinfo=ZONE)
+        if when <= now+timedelta(minutes=30):
             when=when+timedelta(days=1)
-        title="KABRA ONLINE | "+topics[index]+" | MU S6 EP3 #Shorts"
-        desc=("KABRA ONLINE - MU ONLINE Season 6 Episodio 3.\n"
-            "Gameplay real, narracion argentina y marcos personalizados.\n"
-            "EXP x1000 | PvP | Guilds | Eventos | Castle Siege.\n"
-            "JUGA GRATIS: https://mukabra.com\n"
-            "#MUOnline #KabraOnline #MUOnlineArgentina #Shorts")
+        # Prevenir dos publicaciones en el mismo horario si se ejecuta dos veces.
+        target_day=when.strftime("%Y%m%d")
+        marker=ROOT/"publicaciones"/(target_day+"_auto_"+str(slot)+".txt")
+        if marker.exists():
+            print("Ya subido/programado para",when.isoformat(),"omitiendo",video.name)
+            continue
+        print("Publicando slot",slot,"voz",meta["voz"],"tema",meta["tema"],
+              "programado a",when.isoformat(),flush=True)
         # La API de YouTube solo programa videos PUBLICOS desde un estado privado.
         body={"snippet":{"title":title,"description":desc,"tags":["MU Online","KABRA ONLINE","PvP","Castle Siege","MMORPG"],"categoryId":"20","defaultLanguage":"es"},
               "status":{"privacyStatus":"private","publishAt":when.isoformat(),"selfDeclaredMadeForKids":False}}
