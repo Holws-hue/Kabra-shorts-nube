@@ -171,7 +171,11 @@ def main():
             source=sources[(i+variant)%len(sources)]
             quality_score,start,bright,contrast=source["choices"][(i//len(sources))%len(source["choices"])]
             ov=tmp/f"overlay_{i}.png";part=tmp/f"clip_{i}.mp4"
-            overlay(ov,sc,cfg.get("web","MUKABRA.COM"))
+            if os.environ.get("KABRA_USAR_MARCOS","1") == "1":
+                from marcos_kabra import crear_marco
+                crear_marco(ov,variant)
+            else:
+                overlay(ov,sc,cfg.get("web","MUKABRA.COM"))
             print(f"Escena {i+1}: {source['path'].name} en {start}s; brillo {bright} contraste {contrast}",flush=True)
             render(source["path"],start,seconds,source["audio"],ov,part)
             img=frame(part,seconds/2)
