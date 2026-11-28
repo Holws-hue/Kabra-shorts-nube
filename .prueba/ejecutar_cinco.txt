@@ -1,0 +1,1 @@
+Generar ahora el primer lote nuevo de CINCO Shorts con los tres MP4 de Videos-kabra, alternar voz Tomas/Elena, variar posicion, marco y guion. No publicar en YouTube sin credenciales OAuth y variable KABRA_AUTO_PUBLICAR=SI.
