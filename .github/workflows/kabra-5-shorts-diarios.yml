@@ -1,11 +1,6 @@
-name: KABRA - campaña de 150 Shorts en 30 dias
+name: KABRA - Archivo de 150 Shorts (no programado)
 on:
-  schedule:
-    - cron: '15 11 * * *' # 08:15 Argentina: genera 5 versiones; YouTube opt-in aparte
   workflow_dispatch:
-  push:
-    paths:
-      - '.prueba/ejecutar_cinco.txt'
 
 permissions:
   contents: write
