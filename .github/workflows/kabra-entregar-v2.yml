@@ -1,0 +1,66 @@
+name: KABRA V2 - entregar video con voz para revisar
+
+on:
+  push:
+    paths:
+      - '.prueba/entregar_v2.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  entregar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recuperar MP4 y JPG originales de prueba V2 exitosa
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "kabra-voz-v2.yml" --limit 30 --json databaseId,conclusion --jq '.[] | select(.conclusion=="success") | .databaseId' | head -n1)
+          if [ -z "$RUN_ID" ]; then echo "Falta prueba V2 exitosa"; exit 1; fi
+          mkdir -p v2_recuperado .prueba/v2
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "KABRA-V2-VOZ-VIDEO-Y-VISTA-PREVIA" --dir v2_recuperado
+          VID=$(find v2_recuperado -type f -name '*.mp4' | head -n1)
+          JPG=$(find v2_recuperado -type f -name '*.jpg' | head -n1)
+          test -n "$VID"
+          test -s "$VID"
+          test -n "$JPG"
+          test -s "$JPG"
+          cp "$VID" KABRA-SHORT-V2-VOZ.mp4
+          cp "$JPG" KABRA-V2-VISTA-PREVIA.jpg
+          printf 'Tamaño MP4: '; du -h KABRA-SHORT-V2-VOZ.mp4
+
+      - name: Crear enlace de descarga para celular, SIN publicar en YouTube
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=kabra-short-v2-voz
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA Shorts V2 - prueba con voz natural" --notes "Video de prueba con 2 grabaciones reales, voz neural argentina y pantalla verificada. NO esta publicado en YouTube."
+          fi
+          gh release upload "$TAG" KABRA-SHORT-V2-VOZ.mp4 KABRA-V2-VISTA-PREVIA.jpg --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir -p .prueba/v2
+          {
+            echo "# Vista previa KABRA Short V2"
+            echo
+            echo "Archivo MP4 con narracion y gameplay:"
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/KABRA-SHORT-V2-VOZ.mp4"
+            echo
+            echo "Vista previa de las 5 escenas:"
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/KABRA-V2-VISTA-PREVIA.jpg"
+            echo
+            echo "Estado YouTube: NO PUBLICADO (solo previsualizacion)."
+          } > .prueba/v2/enlace_preview.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/v2/enlace_preview.md
+          git diff --cached --quiet || (git commit -m "Enlace directo al Short V2 narrado" && git pull --rebase origin main && git push origin HEAD:main)
