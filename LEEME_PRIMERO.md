@@ -1,3 +1,32 @@
+# NUEVO: Shorts V2 con voz argentina y control de imagen
+
+Ya se detectaron DOS grabaciones reales en la Release Videos-kabra:
+- km_20261111_1080p_60f_20261111_210814.mp4 (26 segundos)
+- km_20261119_1080p_60f_20261119_202412.mp4 (64 segundos)
+
+El generador actual es crear_short_v2.py. Recorre todas las grabaciones, elige escenas visibles, alterna las fuentes, descarta pantalla negra, exporta H.264 de 720x1280 a 30 fps y comprueba imagen y audio antes de entregar el MP4.
+
+Voz y mensajes:
+- Voz predeterminada: es-AR-TomasNeural (Argentina, masculina)
+- Otras opciones: es-AR-ElenaNeural (Argentina) y es-MX-JorgeNeural (México)
+- La librería edge-tts ofrece una voz neural SIN créditos de vidIQ, pero utiliza un servicio externo no oficial y su disponibilidad no está garantizada.
+- Si falla, se prueba gTTS. Si tampoco funciona, CANCELA el Short para evitar publicarlo mudo.
+- Los guiones originales están en mensajes.json. Se alternan según KABRA_VARIANT (por fecha).
+- El audio original del juego queda al 14% debajo de la narración.
+- No se agrega música con copyright ni se usa el gameplay de otros canales.
+
+**Primero VER y ESCUCHAR el Short antes de publicar**:
+1. Acceder a https://github.com/Holws-hue/Kabra-shorts-nube/actions/workflows/kabra-voz-v2.yml
+2. Abrir la última ejecución exitosa.
+3. Descargar el artifact KABRA-V2-VOZ-VIDEO-Y-VISTA-PREVIA
+4. Revisar MP4, previsualizacion.jpg y mensaje_del_video.txt.
+
+El flujo principal manual en https://github.com/Holws-hue/Kabra-shorts-nube/actions/workflows/kabra-shorts.yml usa también crear_short_v2.py. Dejar publicar en false durante las pruebas.
+
+**La publicación en YouTube es una acción separada.** No se sube nada en la prueba V2. Para que GitHub publique solo, se necesitan credenciales de la API de YouTube en Secrets y revisión inicial.
+
+---
+
 # KABRA SHORTS NUBE — guía para el celular
 
 Tu canal: **YouTube @mukabra**. Los videos son montajes de **gameplay real**: este sistema no juega MU ni graba por sí mismo.
