@@ -1,0 +1,45 @@
+name: KABRA - estado de conexion de YouTube
+on:
+  push:
+    paths:
+      - '.prueba/comprobar_youtube.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  estado:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar configuracion SIN mostrar secretos
+        env:
+          CID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          CSEC: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          RTOK: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          ENABLED: ${{ vars.KABRA_AUTO_PUBLICAR }}
+        shell: bash
+        run: |
+          mkdir -p .prueba
+          {
+            echo "# Estado de conexion automatica YouTube de KABRA"
+            echo "Fecha UTC: $(date -u +%FT%TZ)"
+            if [ -n "$CID" ] && [ -n "$CSEC" ] && [ -n "$RTOK" ]; then
+              echo "- Credenciales OAuth: 3 de 3 cargadas"
+            else
+              echo "- Credenciales OAuth: faltan una o mas"
+            fi
+            if [ "$ENABLED" = "SI" ]; then
+              echo "- Publicacion automatica: habilitada"
+            else
+              echo "- Publicacion automatica: no habilitada (genera videos, no sube a YouTube)"
+            fi
+            echo "No se almaceno ningun secreto ni token."
+          } > .prueba/estado_youtube.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/estado_youtube.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Estado de conexion YouTube (sin secretos)'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
