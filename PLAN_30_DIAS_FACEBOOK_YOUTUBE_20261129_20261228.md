@@ -1,8 +1,8 @@
 # KABRA ONLINE — CALENDARIO DE PUBLICACIONES PARA APROBAR
 **Período:** 29 de noviembre al 28 de diciembre de 2026 (hora de Argentina, UTC−3).
 **Cuentas:** Facebook Page «Mu Kabra Online» y YouTube «@mukabra».
-**Estado:** 13 borradores preparados en vidIQ; **no están aún programados ni publicados**. Se requiere aprobación explícita del calendario antes de activar las publicaciones.
-**Total al aprobar:** 13 publicaciones en Facebook (8 imágenes + 5 videos) y 5 Shorts en YouTube. **Costo de vidIQ:** 0 créditos para estas plataformas.
+**Estado verificado el 28/11/2026:** el propietario aprobó expresamente el calendario. **Los 13 destinos de Facebook están programados** y figuran con estado `scheduled` en vidIQ. **Los cinco destinos de YouTube siguen como borradores**, porque se agotó el límite diario de tres subidas de vidIQ. Se creó un reintento automático para el 29 y 30 de noviembre, a las 05:15 de Argentina, después del reinicio de la cuota; comprobar los resultados antes de considerarlos programados.
+**Total del plan:** 13 publicaciones de Facebook (8 imágenes + 5 videos) **programadas** y 5 Shorts de YouTube **pendientes de subida/programación**. **Costo de vidIQ:** 0 créditos para estas plataformas; la publicación de YouTube está limitada por cuota diaria.
 
 ## Facebook — 13 publicaciones
 ### 1. 30/11/2026 — 19:30 — Imagen: Castle Siege
@@ -205,4 +205,4 @@
 - Las publicaciones deben usar gameplay auténtico y variar ideas; cambiar solo hashtags no evita restricciones de spam ni el contenido repetitivo.
 - Para completar 150 Shorts mensuales de calidad hace falta grabar mucho más gameplay y activar OAuth de YouTube. Los cinco Shorts de esta campaña son los cinco originales distintos ya renderizados.
 
-**Para aprobar:** indicá expresamente que aprobás **los 13 borradores de vidIQ** del calendario con **18 destinos de publicación** (13 Facebook + 5 YouTube) tal cual están en este documento. La aprobación de un plan NO concede autorización de Google OAuth para la automatización extra de 5 Shorts diarios.
+**Aprobación:** el usuario aprobó expresamente los 18 destinos el 28/11/2026. Facebook se programó correctamente. YouTube requiere completar los cinco destinos pendientes tras reiniciar la cuota; el reintento automático de los días 29–30/11/2026 está configurado. La automatización extra de CINCO Shorts DIARIOS sigue necesitando Google OAuth propio.
