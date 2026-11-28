@@ -153,7 +153,7 @@ def render(src,start,seconds,audio,over,dest,position=0,caption=None):
 
 def narration(text,path,voice):
     # Historias conversadas: HOMBRE y MUJER hablan realmente con voces distintas.
-    turnos=[re.fullmatch(r"(HOMBRE|MUJER):\\s*(.+)",line.strip())
+    turnos=[re.fullmatch(r"(HOMBRE|MUJER):\s*(.+)",line.strip())
             for line in text.splitlines() if line.strip()]
     if len(turnos)>=2 and all(t is not None for t in turnos):
         try:
@@ -171,7 +171,7 @@ def narration(text,path,voice):
                         audios.append(file)
                 asyncio.run(synth())
                 playlist=d/"turnos.txt"
-                playlist.write_text("".join("file '"+p.as_posix()+"'\\n" for p in audios),encoding="utf-8")
+                playlist.write_text("".join("file '"+p.as_posix()+"'\n" for p in audios),encoding="utf-8")
                 run([FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-y",
                      "-f","concat","-safe","0","-i",str(playlist),
                      "-c:a","libmp3lame","-q:a","4","-ar","44100",str(path)])
