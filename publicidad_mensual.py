@@ -64,17 +64,43 @@ def center(d,txt,y,maxsize,color,maxwidth=990):
         fontsize-=2
     d.text((W//2,y),txt,font=face,anchor="mm",fill=color,stroke_width=3,stroke_fill=(7,7,17,255))
 
-def poster(img,idx,month,dst):
+def poster(img,idx,month,dst,extra=None):
     sty,headline,subtitle=TOPICS[idx]
     primary=STYLES[sty][2].lstrip("#")
     pr=tuple(int(primary[i:i+2],16) for i in (0,2,4))
     frame=ImageOps.fit(img,(W,H),centering=(.5,.5)).filter(ImageFilter.GaussianBlur(25)).convert("RGBA")
     tint=Image.new("RGBA",(W,H),(7,4,17,185))
     frame=Image.alpha_composite(frame,tint)
-    body=ImageOps.contain(ImageEnhance.Color(img).enhance(1.2),(1020,690))
-    x=(W-body.width)//2;y=315+(690-body.height)//2
-    frame.paste(body,(x,y))
+    # Cuatro composiciones distintas con capturas reales; los modelos
+    # no inventan mobs ni items inexistentes en KABRA.
+    design=idx%4
+    original=ImageEnhance.Color(img).enhance(1.15)
+    if design==0:
+        body=ImageOps.contain(original,(1020,690))
+        frame.paste(body,((W-body.width)//2,315+(690-body.height)//2))
+    elif design==1:
+        body=ImageOps.fit(original,(1008,690),centering=(.5,.52))
+        frame.paste(body,(36,310))
+    elif design==2 and extra is not None:
+        left=ImageOps.fit(original,(494,680),centering=(.43,.5))
+        right=ImageOps.fit(ImageEnhance.Contrast(extra).enhance(1.09),
+                           (494,680),centering=(.57,.5))
+        frame.paste(left,(39,316))
+        frame.paste(right,(547,316))
+    elif design==3 and extra is not None:
+        body=ImageOps.fit(original,(985,680),centering=(.43,.5))
+        frame.paste(body,(49,316))
+        inset=ImageOps.fit(extra,(345,245),centering=(.52,.5))
+        frame.paste(inset,(686,745))
+    else:
+        body=ImageOps.contain(original,(1020,690))
+        frame.paste(body,((W-body.width)//2,315+(690-body.height)//2))
     d=ImageDraw.Draw(frame,"RGBA")
+    if design==2:
+        d.line((539,320,539,993),fill=(*pr,255),width=8)
+    if design==3:
+        d.rounded_rectangle((681,740,1035,995),radius=12,
+                            outline=(*pr,255),width=6)
     d.rounded_rectangle((22,24,W-22,245),radius=26,fill=(4,3,11,236),outline=(*pr,255),width=5)
     d.rounded_rectangle((20,275,W-20,1042),radius=22,outline=(*pr,245),width=8)
     # Viñeta para integrar el gameplay sin esconderlo.
@@ -142,7 +168,11 @@ def main():
         stem=f"KABRA_{args.month}_{i+1:02d}"
         feed=root/(stem+"_FEED.jpg")
         portrait=root/(stem+"_STORY.jpg")
-        poster(best,i,args.month,feed)
+        extra=None
+        if i%4 in (2,3) and len(sources)>1:
+            other,other_duration=sources[(i+int(args.month)+1)%len(sources)]
+            extra=screenshot(other,max(1,other_duration*(.25+.08*(i%3))))
+        poster(best,i,args.month,feed,extra=extra)
         story(feed,portrait)
         must=["#MUOnline","#KabraOnline",["#CastleSiege","#PvP","#MUSeason6","#BossFight","#MMORPG","#GamingArgentina","#MUS6","#Guilds"][i]]
         tags=must+rng.sample([h for h in HASHTAGS if h not in must],3)
