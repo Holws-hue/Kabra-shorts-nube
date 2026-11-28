@@ -1,3 +1,9 @@
+# GUÍA ANTERIOR — NO activar plan de 5 diarios
+
+**La campaña de cinco diarios fue reemplazada por 21 videos en una semana, tres diarios.** Usá la [guía actualizada para 21 Shorts](ACTIVAR_YOUTUBE_21_SHORTS.md). El workflow de cinco diarios ya no se ejecuta en el calendario. Se conserva el texto de abajo únicamente como referencia histórica.
+
+---
+
 # Activar 5 Shorts diarios en YouTube @mukabra (sin PC)
 
 La generación de cinco Shorts diarios ya corre en GitHub Actions. **No existe conexión OAuth propia con YouTube configurada** (verificado 28/11/2026). Hasta que autorices Google, solo se crean y almacenan los MP4 en GitHub; NO se suben automáticamente al canal.
