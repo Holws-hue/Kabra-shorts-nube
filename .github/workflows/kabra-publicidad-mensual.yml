@@ -1,0 +1,114 @@
+name: KABRA - 8 publicidades nuevas cada mes
+on:
+  schedule:
+    - cron: '25 10 1 * *' # primer dia de mes, 07:25 Argentina
+  workflow_dispatch:
+  push:
+    paths:
+      - '.prueba/generar_publicidad_mensual.txt'
+
+permissions:
+  contents: write
+concurrency:
+  group: kabra-publicidad-mensual
+  cancel-in-progress: false
+
+jobs:
+  anuncios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtener mes de la campaña
+        id: mes
+        shell: bash
+        run: |
+          MES=$(TZ=America/Argentina/Buenos_Aires date +%Y%m)
+          echo "mes=$MES" >> "$GITHUB_OUTPUT"
+          if [ -f "campanias/$MES.txt" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Ya generada la campaña $MES"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Descargar grabaciones MU KABRA de Release
+        if: steps.mes.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n1)
+          if [ -z "$TAG" ]; then echo "No encuentro Videos-kabra"; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          test "$(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -iname '*.mp4' | wc -l)" -gt 0
+
+      - name: Instalar FFmpeg y Pillow
+        if: steps.mes.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check "Pillow>=10,<13"
+
+      - name: Diseñar 8 posteos y 8 historias diferentes
+        if: steps.mes.outputs.skip != 'true'
+        id: generar
+        shell: bash
+        run: |
+          set -euo pipefail
+          MES=$(TZ=America/Argentina/Buenos_Aires date +%Y%m)
+          python publicidad_mensual.py --month "$MES"
+          DIR="03_PUBLICIDAD_MENSUAL/$MES"
+          test "$(find "$DIR" -maxdepth 1 -name '*_FEED.jpg' | wc -l)" -eq 8
+          test "$(find "$DIR" -maxdepth 1 -name '*_STORY.jpg' | wc -l)" -eq 8
+          test -s "$DIR/PLAN_MENSUAL.json"
+          echo "PAQUETE_MENSUAL_LISTO"
+
+      - name: Guardar imagenes descargables durante 14 dias
+        if: steps.mes.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-PUBLICIDAD-MENSUAL
+          path: 03_PUBLICIDAD_MENSUAL/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Crear Release mensual para ver imagenes desde el celular
+        if: steps.mes.outputs.skip != 'true'
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MES=$(TZ=America/Argentina/Buenos_Aires date +%Y%m)
+          TAG="kabra-publicidad-$MES"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA ONLINE - 8 publicidades + 8 historias del mes $MES" --notes "Imagenes desde gameplay real y textos variados. Listo para revisar y luego programar en Meta Business Suite. NO se han publicado en Facebook ni Instagram."
+          fi
+          gh release upload "$TAG" "03_PUBLICIDAD_MENSUAL/$MES"/* --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Registrar resultado sin publicar en ninguna red social
+        if: always() && steps.mes.outputs.skip != 'true'
+        shell: bash
+        env:
+          GENERAR: ${{ steps.generar.outcome }}
+          RELEASE: ${{ steps.release.outcome }}
+        run: |
+          mkdir -p campanias
+          MES=$(TZ=America/Argentina/Buenos_Aires date +%Y%m)
+          {
+            echo "# Campaña KABRA $MES"
+            echo "Generacion de 8 feed + 8 stories: $GENERAR"
+            echo "Enlaces de descarga: $RELEASE"
+            echo "Publicadas en redes: NO"
+            echo "Link de campaña: https://github.com/$GITHUB_REPOSITORY/releases/tag/kabra-publicidad-$MES"
+          } > "campanias/$MES.resultado.md"
+          if [ "$GENERAR" = "success" ] && [ "$RELEASE" = "success" ]; then
+            cp "campanias/$MES.resultado.md" "campanias/$MES.txt"
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add campanias/
+          git diff --cached --quiet || (git commit -m "KABRA campaña mensual $MES" && git pull --rebase origin main && git push origin HEAD:main)
