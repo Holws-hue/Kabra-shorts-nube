@@ -19,7 +19,7 @@ jobs:
 
       - name: Descargar TODAS las grabaciones de KABRA
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -65,7 +65,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          RESULTADO: \${{ steps.generar.outcome }}
+          RESULTADO: ${{ steps.generar.outcome }}
         run: |
           set +e
           mkdir -p .prueba/v2
