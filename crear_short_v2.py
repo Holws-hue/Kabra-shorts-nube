@@ -192,7 +192,9 @@ def main():
         candidate=data.get("mensajes",[])
         if isinstance(candidate,list) and candidate and all(isinstance(t,str) and 15<len(t)<1000 for t in candidate):
             catalog=candidate
-    text=catalog[variant%len(catalog)]
+    text=os.environ.get("KABRA_GUION_AUTO") or catalog[variant%len(catalog)]
+    if len(text.split())<25 or len(text.split())>85:
+        raise RuntimeError("Guion demasiado corto/largo para Short de 25 segundos")
     (OUT/"mensaje_del_video.txt").write_text(text+"\n",encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="kabra_v2_") as d:
         tmp=Path(d); speech=tmp/"voz.mp3"
