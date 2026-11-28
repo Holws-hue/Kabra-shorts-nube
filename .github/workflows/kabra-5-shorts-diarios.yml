@@ -1,4 +1,4 @@
-name: KABRA - 5 Shorts diarios con marcos y voz
+name: KABRA - campaña de 150 Shorts en 30 dias
 on:
   schedule:
     - cron: '15 11 * * *' # 08:15 Argentina: genera 5 versiones; YouTube opt-in aparte
@@ -26,11 +26,17 @@ jobs:
         run: |
           DIA=$(TZ=America/Argentina/Buenos_Aires date +%Y%m%d)
           echo "dia=$DIA" >> "$GITHUB_OUTPUT"
-          if [ -f "generaciones/$DIA.txt" ]; then
+          INICIO=20261129
+          FIN=20261228
+          if [ "$DIA" -lt "$INICIO" ] || [ "$DIA" -gt "$FIN" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Fuera de la campaña 29/11/2026 a 28/12/2026. No generar lote."
+          elif [ -f "generaciones/$DIA.txt" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "Lote del dia $DIA ya generado. No se repetira."
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Campaña activa: dia $DIA, 5 de 150 Shorts."
           fi
 
       - name: Descargar las grabaciones reales
@@ -68,7 +74,7 @@ jobs:
             export KABRA_VARIANT="$((DAY*5+I-1))"
             if [ "$((I%2))" -eq 1 ]; then export KABRA_VOZ="es-AR-TomasNeural"; else export KABRA_VOZ="es-AR-ElenaNeural"; fi
             export KABRA_GUION_AUTO="$(python guiones_kabra.py "$DIA" "$I" "$KABRA_VARIANT")"
-            echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), guion $((KABRA_VARIANT%12+1)), voz $KABRA_VOZ"
+            echo "Short $I de 5, marco $((KABRA_VARIANT%10+1)), voz $KABRA_VOZ; titulo y hashtags diferentes"
             python crear_short_v2.py
             MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
             test -s "$MP4"
@@ -149,5 +155,6 @@ jobs:
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add generaciones/ publicaciones/
+          git add generaciones/
+          if [ -d publicaciones ]; then git add publicaciones/; fi
           git diff --cached --quiet || (git commit -m "KABRA 5 Shorts del $DIA" && git pull --rebase origin main && git push origin HEAD:main)
