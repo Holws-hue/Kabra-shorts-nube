@@ -40,7 +40,7 @@ jobs:
           echo "KABRA_VARIANT=$(TZ=America/Argentina/Buenos_Aires date +%j)" >> "$GITHUB_ENV"
 
       - name: Verificar que haya gameplay real
-        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         shell: bash
         run: |
           if ! find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.mov' -o -iname '*.mkv' -o -iname '*.webm' \) | grep -q .; then
@@ -49,24 +49,24 @@ jobs:
           fi
 
       - name: Instalar Python
-        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Instalar FFmpeg y Pillow
-        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: Crear Short vertical
-        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         run: python crear_short.py
 
       - name: Guardar MP4 descargable durante 7 dias
-        if: !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true'
+        if: ${{ !inputs.publicar || steps.fecha.outputs.ya_publicado != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: KABRA_SHORT_${{ steps.fecha.outputs.dia }}
