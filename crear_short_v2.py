@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KABRA SHORTS V2: clips visibles de todas las grabaciones + TTS neural español."""
 from __future__ import annotations
-import asyncio, io, json, math, os, shutil, subprocess, sys, tempfile
+import asyncio, io, json, math, os, re, shutil, subprocess, sys, tempfile
 from datetime import datetime
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageStat, ImageChops
@@ -152,6 +152,35 @@ def render(src,start,seconds,audio,over,dest,position=0,caption=None):
     run(args)
 
 def narration(text,path,voice):
+    # Historias conversadas: HOMBRE y MUJER hablan realmente con voces distintas.
+    turnos=[re.fullmatch(r"(HOMBRE|MUJER):\\s*(.+)",line.strip())
+            for line in text.splitlines() if line.strip()]
+    if len(turnos)>=2 and all(t is not None for t in turnos):
+        try:
+            import edge_tts
+            with tempfile.TemporaryDirectory(prefix="kabra_duo_") as sub:
+                d=Path(sub);audios=[]
+                async def synth():
+                    for i,t in enumerate(turnos):
+                        personaje,frase=t.groups()
+                        voz="es-AR-TomasNeural" if personaje=="HOMBRE" else "es-AR-ElenaNeural"
+                        file=d/f"voz_{i:02d}.mp3"
+                        await edge_tts.Communicate(text=frase,voice=voz,rate="+11%").save(str(file))
+                        if not file.is_file() or file.stat().st_size<2000:
+                            raise RuntimeError("Falta un turno de voz")
+                        audios.append(file)
+                asyncio.run(synth())
+                playlist=d/"turnos.txt"
+                playlist.write_text("".join("file '"+p.as_posix()+"'\\n" for p in audios),encoding="utf-8")
+                run([FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-y",
+                     "-f","concat","-safe","0","-i",str(playlist),
+                     "-c:a","libmp3lame","-q:a","4","-ar","44100",str(path)])
+            if not path.exists() or path.stat().st_size<6000:
+                raise RuntimeError("Diálogo sin audio")
+            print("Voces neurales alternadas: Tomas y Elena",flush=True)
+            return "dialogo edge-tts Tomas/Elena"
+        except Exception as exc:
+            raise RuntimeError("No se pudo grabar diálogo hombre/mujer: "+str(exc))
     errors=[]
     try:
         import edge_tts
