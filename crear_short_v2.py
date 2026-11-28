@@ -122,18 +122,30 @@ def overlay(path,scene,web):
     center(d,"MU S6 EP3 • JUGÁ GRATIS",1132,27,white)
     img.save(path)
 
-def render(src,start,seconds,audio,over,dest,position=0):
-    # Posicion de gameplay variable: arriba, centro o abajo, sin cortar el juego.
+def render(src,start,seconds,audio,over,dest,position=0,caption=None):
+    """Gameplay real con marco, rotulos de historia y animacion de entrada/salida."""
     vertical=["(H-h)/2-55","(H-h)/2","(H-h)/2+55"][position%3]
+    move=(position%4)
+    xexpr=f"(W-w)/2+{4+move*2}*sin(t*0.55)"
     vf=("[0:v]split=2[b0][f0];"
         "[b0]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=18:2,eq=brightness=-0.08[bg];"
         "[f0]scale=696:840:force_original_aspect_ratio=decrease,format=yuva420p[fg];"
-        f"[bg][fg]overlay=(W-w)/2:{vertical}:format=auto[base];"
-        "[base][1:v]overlay=0:0:format=auto,format=yuv420p[v]")
+        f"[bg][fg]overlay={xexpr}:{vertical}:format=auto[base];")
+    if caption:
+        vf+=("[base][1:v]overlay=0:0:format=auto[full];"
+             "[2:v]format=rgba,fade=t=in:st=0:d=0.3:alpha=1,"
+             f"fade=t=out:st={max(0,seconds-0.5)}:d=0.45:alpha=1[cap];"
+             "[full][cap]overlay=0:0:format=auto,format=yuv420p[v]")
+    else:
+        vf+="[base][1:v]overlay=0:0:format=auto,format=yuv420p[v]"
     args=[FFMPEG,"-nostdin","-hide_banner","-loglevel","error","-y",
           "-ss",str(start),"-i",str(src),"-loop","1","-i",str(over)]
-    if not audio: args+=["-f","lavfi","-i","anullsrc=r=44100:cl=stereo"]
-    args+=["-filter_complex",vf,"-map","[v]","-map","0:a:0" if audio else "2:a:0",
+    if caption:
+        args+=["-loop","1","-i",str(caption)]
+    if not audio:
+        args+=["-f","lavfi","-i","anullsrc=r=44100:cl=stereo"]
+    source_audio=f"{3 if caption else 2}:a:0" if not audio else "0:a:0"
+    args+=["-filter_complex",vf,"-map","[v]","-map",source_audio,
            "-t",str(seconds),"-r","30","-c:v","libx264","-preset","veryfast","-crf","21",
            "-pix_fmt","yuv420p","-c:a","aac","-ar","44100","-ac","2","-b:a","128k",
            "-movflags","+faststart",str(dest)]
@@ -222,7 +234,10 @@ def main():
             else:
                 overlay(ov,sc,cfg.get("web","MUKABRA.COM"))
             print(f"Escena {i+1}: {source['path'].name} en {start}s; brillo {bright} contraste {contrast}",flush=True)
-            render(source["path"],start,seconds,source["audio"],ov,part,position=i+variant)
+            from story_cards import crear_rotulo
+            cap=tmp/f"rotulo_{i}.png"
+            crear_rotulo(cap,variant,i)
+            render(source["path"],start,seconds,source["audio"],ov,part,position=i+variant,caption=cap)
             img=frame(part,seconds/2)
             cropped=img.crop((25,int(img.height*.25),img.width-25,int(img.height*.75)))
             mean,sd,_=quality(cropped)
