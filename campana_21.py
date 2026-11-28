@@ -72,7 +72,7 @@ def validate(items):
     for p in items:
         assert 27<=len(p["script"].split())<=85,(p["date"],p["slot"],len(p["script"].split()))
         assert p["variant"]%10==p["topic"]
-        assert p["script"].count("mukabra punto com")==1,(p["date"],p["slot"])
+        assert p["script"].lower().count("mukabra punto com")==1,(p["date"],p["slot"])
         if p["slot"]==3:
             assert p["script"].count("HOMBRE:")==2 and p["script"].count("MUJER:")==2
     return items
