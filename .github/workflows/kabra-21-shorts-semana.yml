@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  cinco_shorts:
+  tres_shorts:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
