@@ -1,7 +1,7 @@
 {
   "web": "MUKABRA.COM",
-  "segundos_por_escena": 4,
-  "calidad_crf": 24,
+  "segundos_por_escena": 5,
+  "calidad_crf": 21,
   "escenas": [
     {
       "titulo": "KABRA ONLINE",
@@ -23,5 +23,12 @@
       "titulo": "JUGA GRATIS",
       "subtitulo": "SUMATE A KABRA ONLINE"
     }
-  ]
+  ],
+  "voz": {
+    "idioma": "es-AR",
+    "nombre": "Tomas",
+    "motor": "Edge neural con respaldo gTTS",
+    "velocidad": "+9%",
+    "modo": "mensajes_rotativos"
+  }
 }
