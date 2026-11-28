@@ -1,0 +1,33 @@
+name: KABRA - validar los 21 guiones y formatos
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.prueba/validar_21.txt'
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar scripts y validar campaña
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile campana_21.py guiones_kabra.py crear_short_v2.py story_cards.py generar_metadatos.py publicar_lote_3.py
+          python campana_21.py validate
+          python campana_21.py list > /tmp/kabra-21.json
+          python - <<'PY'
+          import json
+          from collections import Counter
+          rows=json.load(open('/tmp/kabra-21.json'))
+          assert len(rows)==21
+          assert Counter(x['date'] for x in rows)=={d:3 for d in sorted(set(x['date'] for x in rows))}
+          assert len(set(x['title'] for x in rows))==21
+          assert len(set(x['script'] for x in rows))==21
+          assert all(x['url']=='https://mukabra.com' for x in rows)
+          assert sum(x['format']=='dialogo' for x in rows)==7
+          print('VALIDACION OK: 21 videos, 7 dias, 7 dialogos; sin titulos ni guiones duplicados')
+          PY
