@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+02_SHORTS_LISTOS/*.mp4
+*.json.secret
