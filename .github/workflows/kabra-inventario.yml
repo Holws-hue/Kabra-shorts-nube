@@ -1,0 +1,27 @@
+name: KABRA - contar grabaciones subidas
+on:
+  push:
+    paths:
+      - '.prueba/inventariar.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inventario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contar MP4 en Release, sin descargar archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .prueba
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n 1)
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, (.size | tostring)] | @tsv' > .prueba/inventario_videos.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .prueba/inventario_videos.txt
+          git diff --cached --quiet || (git commit -m "Inventario de MP4 fuente KABRA" && git pull --rebase && git push origin HEAD:main)
