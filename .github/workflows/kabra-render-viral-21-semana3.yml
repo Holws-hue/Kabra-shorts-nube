@@ -1,0 +1,189 @@
+name: KABRA - 21 Shorts extra diciembre 14 a 20
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kabra-render-viral-21-semana3.yml'
+
+permissions:
+  contents: write
+concurrency:
+  group: kabra-viral-s3-21-20261214
+  cancel-in-progress: false
+
+jobs:
+  tres_shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        fecha: ['20261214','20261215','20261216','20261217','20261218','20261219','20261220']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar el dia de los 21 Shorts
+        id: comprobar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DIA="${{ matrix.fecha }}"
+          echo "dia=$DIA" >> "$GITHUB_OUTPUT"
+          INICIO=20261214
+          FIN=20261220
+          if [ "$DIA" -lt "$INICIO" ] || [ "$DIA" -gt "$FIN" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Fuera de la semana 14/12/2026 a 20/12/2026. No generar lote."
+          elif gh release view "kabra-viral-s3-$DIA" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Lote viral $DIA ya publicado en GitHub Releases, se evita repetir."
+          elif [ -f "generaciones/viral_s3_21_$DIA.txt" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Lote del dia $DIA ya generado. No se repetira."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Campaña activa: dia $DIA, 3 de 21 Shorts."
+          fi
+
+      - name: Descargar las grabaciones reales
+        if: steps.comprobar.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p 01_VIDEOS_DEL_JUEGO
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName --jq '.[] | select(.tagName | ascii_downcase == "videos-kabra") | .tagName' | head -n1)
+          if [ -z "$TAG" ]; then echo "No esta la Release Videos-kabra"; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.mp4' --dir 01_VIDEOS_DEL_JUEGO --clobber
+          test "$(find 01_VIDEOS_DEL_JUEGO -maxdepth 1 -iname '*.mp4' -size +100k | wc -l)" -gt 0
+
+      - name: Instalar FFmpeg y voces neuronales
+        if: steps.comprobar.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Crear 3 videos distintos con guiones y dialogo curados
+        if: steps.comprobar.outputs.skip != 'true'
+        id: crear
+        shell: bash
+        env:
+          KABRA_USAR_MARCOS: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p 02_SHORTS_LISTOS/diarios
+          # Ritmo mas rapido: cinco cortes visuales de cuatro segundos (20 s).
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('config.json')
+          d=json.loads(p.read_text(encoding='utf-8'))
+          d['segundos_por_escena']=4
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2),encoding='utf-8')
+          print('KABRA VIRAL: 5 escenas x 4 segundos; voz IA y efectos activos')
+          PY
+          DAY=$(TZ=America/Argentina/Buenos_Aires date +%j)
+          DIA="${{ matrix.fecha }}"
+          python campana_viral_21_semana3.py validate
+          for I in 1 2 3; do
+            export KABRA_VARIANT="$(python campana_viral_21_semana3.py variant "$DIA" "$I")"
+            export KABRA_VOZ="$(python campana_viral_21_semana3.py voice "$DIA" "$I")"
+            export KABRA_GUION_AUTO="$(python campana_viral_21_semana3.py script "$DIA" "$I")"
+            if [ "$I" -eq 1 ]; then
+              export KABRA_VOZ_RITMO='+4%'
+              export KABRA_VOZ_TONO='-2Hz'
+            elif [ "$I" -eq 2 ]; then
+              export KABRA_VOZ_RITMO='+13%'
+              export KABRA_VOZ_TONO='+2Hz'
+            else
+              export KABRA_VOZ_RITMO='+10%'
+              export KABRA_VOZ_TONO='+0Hz'
+            fi
+            echo "KABRA 21: Short $I/3; variante $KABRA_VARIANT; voz $KABRA_VOZ"
+            python crear_short_v2.py
+            MP4=$(find 02_SHORTS_LISTOS -maxdepth 1 -type f -name 'KABRA_SHORT_VOZ_*.mp4' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)
+            test -s "$MP4"
+            SLOT=$(printf '%02d' "$I")
+            DEST="02_SHORTS_LISTOS/diarios/KABRA_VIRAL_S3_${DIA}_${SLOT}.mp4"
+            cp "$MP4" "$DEST"
+            cp 02_SHORTS_LISTOS/previsualizacion.jpg "02_SHORTS_LISTOS/diarios/VISTA_${DIA}_${SLOT}.jpg"
+            cp 02_SHORTS_LISTOS/mensaje_del_video.txt "02_SHORTS_LISTOS/diarios/MENSAJE_${DIA}_${SLOT}.txt"
+            python generar_metadatos.py "$DIA" "$SLOT" "$KABRA_VARIANT" "$KABRA_VOZ"
+            python campana_viral_21_semana3.py apply-meta "$DIA" "$I"
+            ffprobe -v error -show_entries format=duration -of default=nokey=1:noprint_wrappers=1 "$DEST"
+            echo "$DEST" >> 02_SHORTS_LISTOS/diarios/manifest.txt
+          done
+          test "$(find 02_SHORTS_LISTOS/diarios -name '*.mp4' -size +0c | wc -l)" -eq 3
+
+      - name: Guardar 3 Shorts descargables
+        if: steps.comprobar.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-VIRAL-S3-SHORTS-${{ matrix.fecha }}
+          path: 02_SHORTS_LISTOS/diarios/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Guardar lote en GitHub Releases
+        if: steps.comprobar.outputs.skip != 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="kabra-viral-s3-${{ matrix.fecha }}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main --title "KABRA - Tres Shorts adicionales semana 14-20" --notes "Campana KABRA 14-20 de diciembre: tres Shorts nuevos con gameplay propio, voces argentinas IA, cortes de 4 segundos, efectos y guiones distintos. Para YouTube falta OAuth propio si no esta habilitado."
+          gh release upload "$TAG" 02_SHORTS_LISTOS/diarios/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Comprobar si YouTube OAuth esta listo
+        if: steps.comprobar.outputs.skip != 'true'
+        env:
+          ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          CLIENT: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          AUTO: ${{ vars.KABRA_VIRAL_S3_PUBLICAR }}
+        run: |
+          if [ "$AUTO" = "SI" ] && [ -n "$ID" ] && [ -n "$CLIENT" ] && [ -n "$TOKEN" ]; then
+            echo "OAuth presente y autopublicacion activada (sin mostrar secretos)"
+          else
+            echo "GENERACION LISTA; SUBIDA A YOUTUBE PENDIENTE DE OAUTH y KABRA_VIRAL_S3_PUBLICAR=SI"
+          fi
+      - name: Publicar en YouTube si el propietario activo la conexion oficial
+        if: false # este lote solo produce material; no publica en redes
+        id: youtube
+        env:
+          KABRA_PUBLICAR: SI
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python publicar_lote_3.py
+
+      - name: Registrar resultado y prevenir generacion duplicada
+        if: false # sin conflictos entre ramas simultaneas
+        env:
+          CREAR: ${{ steps.crear.outcome }}
+          RELEASE: ${{ steps.release.outcome }}
+          YOUTUBE: ${{ steps.youtube.outcome }}
+        shell: bash
+        run: |
+          mkdir -p generaciones
+          DIA="${{ matrix.fecha }}"
+          {
+            echo "Fecha AR: $DIA"
+            echo "Render 3 videos: $CREAR"
+            echo "Entregables: $RELEASE"
+            echo "YouTube: $YOUTUBE"
+          } > "generaciones/$DIA.resultado.txt"
+          if [ "$CREAR" = "success" ] && [ "$RELEASE" = "success" ]; then
+            cp "generaciones/$DIA.resultado.txt" "generaciones/$DIA.txt"
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add generaciones/
+          if [ -d publicaciones ]; then git add publicaciones/; fi
+          git diff --cached --quiet || (git commit -m "KABRA 3 Shorts del $DIA" && git pull --rebase origin main && git push origin HEAD:main)
