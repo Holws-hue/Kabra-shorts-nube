@@ -1,0 +1,81 @@
+name: KABRA - Logo oficial en 3 videos promocionales
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kabra-heygen-3-videos-logo.yml'
+permissions:
+  contents: write
+concurrency:
+  group: kabra-videos-branding-20261205
+  cancel-in-progress: false
+jobs:
+  videos_kabra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - slug: "castle-siege"
+            num: 1
+            video_url: "https://files2.heygen.ai/video/model_watermark/071887ea16c8424c9de7e54de7f88616-marked.mp4?Expires=1797106436&Signature=D28N19gFOx-NpcUOjXFn0DtoDhQP50GTAZaPhoeYk6D4JvvZDMp-8hSRy9i~17Ta1S2W74Lq5gPFDmXoAE1~s1Gts6qmzNVN~ZWrNK7DYr7wbCUfKMSikwh1WCFFZulMFDrCHUPJGOVN1PcAnY1tTpPZ-Dqrx~unpmrlSu2hGbf6WABJY~LGlpIvzTK77eVugx5Ic8hkKu1YybjYoyx5qaVw7tHzlFO1jj2MjpbuNApLQJfk~TuX7s1FpkZgUY0VKN6mZYzVn1oLPhSbCZC4hJKYIa5KmKLWQ5-0wcAvoWlcBthk0RzpY88IrQLrjJ1If4WppRHvT-FSzQzIQgjFZg__&Key-Pair-Id=K3H8X2ML80PLF9"
+          - slug: "elfa-dragon"
+            num: 2
+            video_url: "https://files2.heygen.ai/video/model_watermark/2b9085278c7d44938d7a44f8e448aeee-marked.mp4?Expires=1797106436&Signature=Oy4Bxy9k04k5M29IFf3Tzunn6c3pYI2jHoKKkMGt3MldXsOmB1AciweYQxFjY5U-6Vjz2ptbo5A-bv3WaWW85NS7SOKZE6l~wy-zlTPbBPwo03ynF66DmBN8bF8XGEUAstqlfaf0ALGvMcXpW6YzhOLX~jTi7x3elMEDMGnYfDklTpvFkaF-D3cL4ZcdhAN5nSaEbr9iPsTkPIu8YX2BMnfGQz3e3Fsl~EXzhcHhWQnjtXT~JUqlLEVTgX3P9nactAX~NlWvaFPqPEOTU2qRKS64y37RmH953RmJ1JWf~YOXtA5NjLn0nBaObPMUY~nqe7DGIsUAxtLNcIMiaqHAlg__&Key-Pair-Id=K3H8X2ML80PLF9"
+          - slug: "navidad-lorencia"
+            num: 3
+            video_url: "https://files2.heygen.ai/video/model_watermark/7b619cd84a3d41fa8ae366597ca6fd5f-marked.mp4?Expires=1797106369&Signature=AhKCsX-M2fQhaCsIzUBYq7UqsuS0KgpG33p1BFKLVtDO5b~-Ff8O7UB3YM7DYHBPe6rWIYD6qxSCC-iUoRtFUAPYrPq-LGB~BsWNgbFmtRLZ1Ui-bp0U-zAg~2vUXYpYzfZiiLc7ZQenFxPlvSDRuf37P~oOC-ZqlT0pU1~QR6rxrFCVBthTsjNxUIK3tFDTo7J6V9ncRu-T6wGG7tKMzQ9MY9egOoybr~6dvFSIUE9Ktmi~YiF6oyHZ7P85A6Qnv15UXJ878e4RMXLOk511Q7SgHnpr9tPOFD3tgiCKvGvQH2NtB0k8gHOAQouMFDDisH7TQzO9Z7mfOfUXALsbYA__&Key-Pair-Id=K3H8X2ML80PLF9"
+    steps:
+      - name: Instalar herramientas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg curl
+      - name: Descargar video y logo originales
+        shell: bash
+        env:
+          VIDEO_URL: ${{ matrix.video_url }}
+          LOGO_URL: "https://d2ol7oe51mr4n9.cloudfront.net/user_3KD995VGDMdey83OYxBawIgJiT3/20d19683-0c76-45ef-be1a-68d6a3de6076.png"
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 "$LOGO_URL" -o kabra-logo.png
+          curl --fail --location --silent --show-error --retry 3 "$VIDEO_URL" -o video.mp4
+          test "$(stat -c%s video.mp4)" -gt 100000
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 video.mp4
+      - name: Integrar emblema KABRA y cubrir la zona de marca inferior
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r W H < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=' ' video.mp4)
+          if [[ ! "$W" =~ ^[0-9]+$ || ! "$H" =~ ^[0-9]+$ ]]; then exit 5; fi
+          SIDE=$(( W * 27 / 100 ))
+          EDGE=$(( W * 1 / 100 ))
+          X=$(( W - SIDE - EDGE ))
+          Y=$(( H - SIDE - EDGE ))
+          # La placa opaca evita que el texto de otra marca traspase las zonas
+          # transparentes de las esquinas del logo original.
+          ffmpeg -hide_banner -loglevel error -y -i video.mp4 -loop 1 -i kabra-logo.png \
+            -filter_complex "[0:v]drawbox=x=${X}:y=${Y}:w=${SIDE}:h=${SIDE}:color=0x080510@1:t=fill[plate];[1:v]scale=${SIDE}:${SIDE}:flags=lanczos[logo];[plate][logo]overlay=${X}:${Y}:shortest=1:format=auto[v]" \
+            -map '[v]' -map '0:a?' -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p \
+            -c:a aac -b:a 160k -movflags +faststart -shortest "KABRA_HEYGEN_BRANDED_${{ matrix.slug }}.mp4"
+          test "$(stat -c%s KABRA_HEYGEN_BRANDED_${{ matrix.slug }}.mp4)" -gt 100000
+          ffprobe -v error "KABRA_HEYGEN_BRANDED_${{ matrix.slug }}.mp4" > /dev/null
+          ffmpeg -hide_banner -loglevel error -y -ss 6 -i "KABRA_HEYGEN_BRANDED_${{ matrix.slug }}.mp4" -frames:v 1 "KABRA_PREVIEW_${{ matrix.slug }}.jpg"
+      - name: Publicar el MP4 con el emblema KABRA en GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG='kabra-heygen-branding-20261205'
+          MP4="KABRA_HEYGEN_BRANDED_${{ matrix.slug }}.mp4"
+          JPG="KABRA_PREVIEW_${{ matrix.slug }}.jpg"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$MP4" "$JPG" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$MP4" "$JPG" -R "$GITHUB_REPOSITORY" --title 'KABRA - Videos promocionales con logo' --notes 'Tres videos promocionales adicionales de MU KABRA con el emblema original en la esquina inferior derecha. Versión de marca propia; comprobar visualmente antes de publicar en redes.' || {
+              sleep 5
+              gh release upload "$TAG" "$MP4" "$JPG" -R "$GITHUB_REPOSITORY" --clobber
+            }
+          fi
